@@ -31,6 +31,8 @@ function newest(folder: 'library' | 'data', probe: string): string {
 
 export const libraryDir = (): string => newest('library', 'complete.zip')
 export const dataDir = (): string => newest('data', 'parts.csv')
+/** Found separately, since data fetched by 0.1.0 has no filament list */
+export const filamentDir = (): string => newest('data', 'other-filaments.json')
 
 export function libraryDate(): string | null {
   const time = modified(join(libraryDir(), 'complete.zip'))

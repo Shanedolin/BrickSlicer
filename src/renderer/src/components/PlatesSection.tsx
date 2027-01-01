@@ -172,7 +172,7 @@ export function PlatesSection({ plates, colors }: { plates: Plates; colors: Plat
               <span className="swatch" style={{ backgroundColor: `#${color.filament.hex}` }} />
               <strong>{color.name}</strong>
               <span className="muted">
-                Load {color.filament.type} {color.filament.name} · {planned.plates.length}{' '}
+                Load {color.filament.brand} {color.filament.type} {color.filament.name} · {planned.plates.length}{' '}
                 {plural(planned.plates.length, 'plate')} · {pieces} {plural(pieces, 'piece')}
                 {sliced &&
                   ` · ${duration(sliced.reduce((sum, p) => sum + p.seconds, 0))} · ` +

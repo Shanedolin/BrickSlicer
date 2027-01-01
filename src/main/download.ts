@@ -31,6 +31,17 @@ function partImages(csv: Buffer): string {
   return JSON.stringify(images)
 }
 
+/** Just the plain PLA of the brands offered alongside Bambu's, to keep the file small. */
+function otherBrands(body: Buffer): string {
+  const brands = ['Overture', 'Sunlu', 'eSun']
+  const all = JSON.parse(body.toString('utf8')) as { manufacturer: string; material: string }[]
+  return JSON.stringify(
+    all.filter((f) => brands.includes(f.manufacturer) && (f.material === 'PLA' || f.material === 'PLA+'))
+  )
+}
+
+const SPOOLMAN_LICENSE = 'https://raw.githubusercontent.com/Donkie/SpoolmanDB/main/LICENSE'
+
 const table = (file: string): Download => ({
   folder: 'data',
   file,
@@ -52,7 +63,15 @@ export const DOWNLOADS: Download[] = [
   table('colors.csv'),
   table('parts.csv'),
   table('part_relationships.csv'),
-  { folder: 'data', file: 'part-images.json', url: `${REBRICKABLE}inventory_parts.csv.gz`, convert: partImages }
+  { folder: 'data', file: 'part-images.json', url: `${REBRICKABLE}inventory_parts.csv.gz`, convert: partImages },
+  {
+    folder: 'data',
+    file: 'other-filaments.json',
+    url: 'https://donkie.github.io/SpoolmanDB/filaments.json',
+    convert: otherBrands
+  },
+  // SpoolmanDB is MIT licensed, so its notice travels with the colors
+  { folder: 'data', file: 'other-filaments-license.txt', url: SPOOLMAN_LICENSE }
 ]
 
 interface Options {

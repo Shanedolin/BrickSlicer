@@ -1,6 +1,7 @@
 import { printCount, type Selection } from '../../../shared/project'
+import { filamentFor } from '../../../shared/filament'
 import type { ColorInfo, Filament, FilamentSettings, PartLine } from '../../../shared/types'
-import { filamentFor, filamentLabel } from './FilamentSelect'
+import { filamentLabel } from './FilamentSelect'
 
 interface Props {
   title: string

@@ -30,7 +30,7 @@ export function AboutDialog({ onClose }: { onClose: () => void }) {
       <p>
         From the <Link to="https://www.ldraw.org/">LDraw</Link> parts library, licensed{' '}
         <Link to="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</Link>. BrickSlicer rebuilds
-        them into printable solids and resizes studs and walls to fit.
+        them into printable solids and resizes studs, tubes and walls to fit.
       </p>
       {about?.ldrawAgreement && (
         <details>
@@ -45,7 +45,20 @@ export function AboutDialog({ onClose }: { onClose: () => void }) {
       </p>
 
       <h3>Printers and filaments</h3>
-      <p>Read from your own install of Bambu Studio. None of it comes with this app.</p>
+      <p>
+        Bambu's printer presets and filament colors are read from your own install of Bambu Studio.
+        None of it comes with this app.
+      </p>
+      <p>
+        Overture, SUNLU and eSUN colors are from{' '}
+        <Link to="https://github.com/Donkie/SpoolmanDB">SpoolmanDB</Link>.
+      </p>
+      {about?.filamentLicense && (
+        <details>
+          <summary>SpoolmanDB license</summary>
+          <pre>{about.filamentLicense}</pre>
+        </details>
+      )}
 
       <h3>Built with</h3>
       <p>

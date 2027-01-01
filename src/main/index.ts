@@ -2,16 +2,16 @@ import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron'
 import { readFile } from 'node:fs/promises'
 import { basename, extname, join } from 'node:path'
 import icon from '../../build/icon.png?asset'
-import { parseBambuColors } from '../shared/filament'
+import { parseBambuColors, parseSpoolColors } from '../shared/filament'
 import { parsePartsCsv } from '../shared/parseCsv'
 import { buildProject, SELECT_ALL, summarize, type Catalog } from '../shared/project'
-import type { FilamentSettings, OpenResult } from '../shared/types'
+import type { Filament, FilamentSettings, OpenResult } from '../shared/types'
 import { registerAbout } from './about'
 import { bambuColorsFile } from './bambu'
 import { loadCatalog } from './catalog'
 import { createGeometry } from './geometry'
 import { registerParts } from './parts'
-import { customDir, dataDir, libraryDir, userFile } from './paths'
+import { customDir, dataDir, filamentDir, libraryDir, userFile } from './paths'
 import { registerPlates } from './plateHandlers'
 import { registerPrinting } from './printHandlers'
 import { addRecent, listRecent } from './recent'
@@ -114,11 +114,18 @@ app.whenReady().then(() => {
   })
 
   ipcMain.handle('filaments:get', async () => {
-    const json = await readFile(bambuColorsFile(), 'utf8').catch(() => {
-      throw new Error('Install Bambu Studio to see which Bambu filament matches each color.')
-    })
+    // Either list may be missing, for example with no Bambu Studio installed
+    const colors = (path: string, parse: (json: string) => Filament[]): Promise<Filament[]> =>
+      readFile(path, 'utf8').then(parse).catch(() => [])
+    const filaments = [
+      ...(await colors(bambuColorsFile(), parseBambuColors)),
+      ...(await colors(join(filamentDir(), 'other-filaments.json'), parseSpoolColors))
+    ]
+    if (filaments.length === 0) {
+      throw new Error('Install Bambu Studio to see which filament matches each color.')
+    }
     const settings = await readJson<FilamentSettings>(filamentStore(), { picks: {}, owned: [] })
-    return { filaments: parseBambuColors(json), settings }
+    return { filaments, settings }
   })
   ipcMain.handle('filaments:save', (_event, settings: FilamentSettings) =>
     writeJson(filamentStore(), settings)

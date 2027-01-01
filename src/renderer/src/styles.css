@@ -585,9 +585,10 @@ button.link {
 
 .filament {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  height: 36px;
+  min-height: 36px;
   margin-left: 14px;
 }
 
@@ -595,6 +596,17 @@ button.link {
 .filament button {
   padding: 3px 8px;
   font-size: 12px;
+}
+
+.brands {
+  gap: 2px;
+}
+
+/* Outlined rather than filled, since every tray has one */
+.brands button.active {
+  border-color: var(--accent);
+  background: var(--card);
+  color: var(--accent);
 }
 
 dialog {
@@ -1011,7 +1023,7 @@ dialog.big-plate .plate-map {
 
 @media (max-width: 1100px) {
   .fit-section {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 

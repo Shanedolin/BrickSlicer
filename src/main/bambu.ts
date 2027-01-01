@@ -5,7 +5,9 @@
 import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { presetNames } from '../shared/filament'
 import type { Area, Bed } from '../shared/plates'
+import type { Filament } from '../shared/types'
 
 const install = (): string =>
   join(process.env.ProgramFiles ?? 'C:\\Program Files', 'Bambu Studio')
@@ -43,7 +45,11 @@ export interface Bambu {
   version: string
   printers: Printer[]
   /** project_settings.config for one printer, one filament and one build plate */
-  settings(printer: Printer, filamentType: string, hex: string, bedType: string): Promise<Preset>
+  settings(
+    printer: Printer,
+    filament: Pick<Filament, 'brand' | 'type' | 'name' | 'hex'>,
+    bedType: string
+  ): Promise<Preset>
 }
 
 /** Bambu writes polygons as ["0x0", "256x0", ...]. Returns the box around one. */
@@ -143,12 +149,14 @@ export async function loadBambu(): Promise<Bambu | null> {
     )
   ).flatMap((printer) => printer ?? [])
 
-  /** The preset for, say, PLA Matte on this printer; the printer's usual one if there is none. */
-  async function filamentPreset(printer: Printer, type: string): Promise<string> {
-    for (const name of paths.keys()) {
-      if (!name.startsWith(`Bambu ${type} @`)) continue
-      const compatible = (await preset(name)).compatible_printers as string[] | undefined
-      if (compatible?.includes(printer.name)) return name
+  /** The preset for, say, Overture matte on this printer; the printer's usual one if there is none. */
+  async function filamentPreset(printer: Printer, wanted: string[]): Promise<string> {
+    for (const line of wanted) {
+      for (const name of paths.keys()) {
+        if (!name.startsWith(`${line} @`)) continue
+        const compatible = (await preset(name)).compatible_printers as string[] | undefined
+        if (compatible?.includes(printer.name)) return name
+      }
     }
     return printer.filament
   }
@@ -158,8 +166,8 @@ export async function loadBambu(): Promise<Bambu | null> {
   return {
     version,
     printers,
-    async settings(printer, filamentType, hex, bedType) {
-      const filament = await filamentPreset(printer, filamentType)
+    async settings(printer, { brand, type, name, hex }, bedType) {
+      const filament = await filamentPreset(printer, presetNames({ brand, type, name }))
       const filamentValues = await preset(filament)
       const merged: Preset = {
         ...(await preset(printer.name)),

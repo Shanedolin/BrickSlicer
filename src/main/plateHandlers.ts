@@ -62,8 +62,7 @@ export function registerPlates(geometry: ReturnType<typeof createGeometry>, allo
 
     const settings: Record<number, Record<string, unknown>> = {}
     for (const color of request.colors) {
-      const { type, hex } = color.filament
-      settings[color.id] = await installed.settings(printer, type, hex, request.bedType)
+      settings[color.id] = await installed.settings(printer, color.filament, request.bedType)
     }
     await mkdir(folder, { recursive: true })
     return geometry.run(

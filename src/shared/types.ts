@@ -104,6 +104,8 @@ export interface PartMesh {
 
 export interface Filament {
   key: string
+  /** One of BRANDS */
+  brand: string
   name: string
   type: string
   /** Six hex digits, no leading # */
@@ -114,6 +116,10 @@ export interface FilamentSettings {
   /** Color id to filament key */
   picks: Record<string, string>
   owned: string[]
+  /** The brand a color was switched to, by color id */
+  brand?: Record<string, string>
+  /** The pick to bring back when a color returns to a brand, by "<color id>|<brand>" */
+  remembered?: Record<string, string>
 }
 
 export interface Progress {
@@ -165,6 +171,8 @@ export interface About {
   version: string
   /** The LDraw parts library's agreement, or empty if it couldn't be read */
   ldrawAgreement: string
+  /** SpoolmanDB's license, likewise */
+  filamentLicense: string
 }
 
 export type TurnAxis = 'x' | 'y' | 'z' | 'auto'
@@ -173,7 +181,7 @@ export interface PlateColor {
   id: number
   name: string
   /** What to load for this color */
-  filament: { name: string; type: string; hex: string }
+  filament: { brand: string; name: string; type: string; hex: string }
   items: { ldrawId: string; label: string; quantity: number }[]
 }
 

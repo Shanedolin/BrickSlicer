@@ -12,28 +12,35 @@
 
 ![A parts list opened in BrickSlicer](docs/screenshots/overview.png)
 
-Open the CSV parts list of a set or your own build. BrickSlicer finds a 3D model for each piece, repairs it into a printable solid, sorts the pieces by color and lays them out on build plates. Each color becomes its own Bambu Studio project.
+Open the CSV parts list of a set or your own build. BrickSlicer finds a 3D model for each piece, repairs it into a printable solid, sorts the pieces by color, suggests a filament for each color and lays them out on build plates. Each color becomes its own Bambu Studio project.
 
 ## Download
 
-Get `BrickSlicer-0.1.0.exe` from [Releases](https://github.com/Shanedolin/BrickSlicer/releases) and run it. There's nothing to install.
+Get `BrickSlicer-0.2.0.exe` from [Releases](https://github.com/Shanedolin/BrickSlicer/releases) and run it. There's nothing to install.
 
 - It takes 15 to 30 seconds to open, because it unpacks itself each time.
 - It isn't code-signed, so Windows may warn you. Choose **More info**, then **Run anyway**.
-- Build plates, filament matching and print times need [Bambu Studio](https://bambulab.com/en/download/studio). STL downloads work without it.
+- Build plates, print times and Bambu's filament colors need [Bambu Studio](https://bambulab.com/en/download/studio). STL downloads work without it.
 
 ## How to use it
 
 1. On [Rebrickable](https://rebrickable.com/), export a parts list as CSV.
 2. Drop the file onto BrickSlicer.
 3. Print the fit test: pairs of 2x2 bricks, from looser to tighter. Click the pair that holds but still comes apart.
-4. Open a color in Bambu Studio and print it.
+4. Pick a filament for each color.
+5. Open a color in Bambu Studio and print it.
 
-## Color trays
+## Filament colors
 
-Each color sits next to its closest Bambu filament, with every piece and how many to print.
+Each brick color is shown beside its closest filament, so you can judge the match by eye.
 
-![Color trays](docs/screenshots/colors.png)
+- Tap **Bambu**, **Overture**, **SUNLU** or **eSUN** to see that brand's closest color, or choose another from the list.
+- **Confirm** the one you want to print with. It's remembered for every set, and so is your pick from each brand.
+- Tick your spools under **My filaments** to have suggestions come from those.
+- Only PLA, PLA+ and matte are listed, plus Bambu's translucent PLA for clear parts.
+- Projects use Bambu Studio's preset for the brand where it has one, and Generic PLA otherwise.
+
+![Filament colors](docs/screenshots/colors.png)
 
 ## Build plates
 
@@ -49,11 +56,11 @@ Projects are made for Bambu Lab printers with a 0.4 mm nozzle. Projects for the 
 
 ## Status
 
-This is an early version (0.1). The fit test is new and a full set hasn't been printed with it yet.
+This is an early version (0.2). The fit test is new and a full set hasn't been printed with it yet.
 
 ## Build from source
 
-Needs Node 22.18 or newer. The first run downloads the Electron runtime, both LDraw libraries (about 210 MB) and Rebrickable's tables.
+Needs Node 22.18 or newer. The first run downloads the Electron runtime, both LDraw libraries (about 210 MB), Rebrickable's tables and SpoolmanDB's filament colors.
 
 ```powershell
 npm install
@@ -73,7 +80,8 @@ npm run dev
 
 - Part models from the [LDraw](https://www.ldraw.org/) parts library, licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). BrickSlicer rebuilds them into printable solids and resizes studs and tubes to fit.
 - Part names, pictures and color data from [Rebrickable](https://rebrickable.com/downloads/).
-- Printer presets and filament colors are read from your own Bambu Studio install.
+- Printer presets and Bambu filament colors are read from your own Bambu Studio install.
+- Overture, SUNLU and eSUN colors from [SpoolmanDB](https://github.com/Donkie/SpoolmanDB) (MIT). They're community values, so check a color by eye before a big print.
 
 BrickSlicer isn't affiliated with or endorsed by the LEGO Group, Bambu Lab, Rebrickable or LDraw.org. LEGO is a trademark of the LEGO Group.
 

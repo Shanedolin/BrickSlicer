@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { activeProfile, DEFAULT_STATE, type FitState } from '../../../shared/fit'
+import { filamentFor } from '../../../shared/filament'
 import {
   printCount,
   SELECT_ALL,
@@ -23,7 +24,6 @@ import { errorText } from '../errorText'
 import { PLA_DENSITY, weight } from '../weight'
 import { Checklist } from './Checklist'
 import { ExportDialog, startExport, type Export } from './ExportDialog'
-import { filamentFor } from './FilamentSelect'
 import { FitSection } from './FitSection'
 import { PlateDialog } from './PlateDialog'
 import { PlatesSection } from './PlatesSection'
@@ -248,8 +248,13 @@ export function Workspace({
     })
     if (items.length === 0) return []
     const { filament } = filamentFor(color, filaments, settings)
-    const { name, type, hex } = filament ?? { name: color.name, type: 'PLA Basic', hex: color.rgb }
-    return [{ id: color.id, name: color.name, filament: { name, type, hex }, items }]
+    const { brand, name, type, hex } = filament ?? {
+      brand: 'Bambu',
+      name: color.name,
+      type: 'PLA Basic',
+      hex: color.rgb
+    }
+    return [{ id: color.id, name: color.name, filament: { brand, name, type, hex }, items }]
   })
   const plates = usePlates({ title, scale, fit: activeProfile(fit), colors: plateColors, ready, turns })
 

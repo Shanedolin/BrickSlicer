@@ -191,7 +191,7 @@ export function createPlating(oriented: Oriented, wasm: ManifoldToplevel) {
         files.push(join(folder, fileName))
         total += plates.length
         list.push(
-          `${fileName}: load ${color.filament.type} ${color.filament.name}, ` +
+          `${fileName}: load ${color.filament.brand} ${color.filament.type} ${color.filament.name}, ` +
             `${plates.length} plate(s), ${plates.reduce((sum, p) => sum + p.items.length, 0)} pieces`
         )
       }
