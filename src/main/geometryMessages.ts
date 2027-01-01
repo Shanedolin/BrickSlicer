@@ -20,6 +20,16 @@ export interface WorkerPaths {
 
 export type Rotations = Record<string, number[]>
 
+/** One Bambu project to write (more if it has too many plates) */
+export interface ProjectGroup {
+  /** File name, without .3mf */
+  name: string
+  /** project_settings.config, with every filament in slot order */
+  settings: Record<string, unknown>
+  /** The filament slot of each color that goes in, by color id */
+  slots: Record<number, number>
+}
+
 export type GeometryJob =
   | {
       type: 'resolve'
@@ -37,8 +47,7 @@ export type GeometryJob =
       type: 'projects'
       request: PlateRequest
       bed: Bed
-      /** project_settings.config for each color id */
-      settings: Record<number, Record<string, unknown>>
+      groups: ProjectGroup[]
       version: string
       rotations: Rotations
       folder: string

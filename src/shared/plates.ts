@@ -45,6 +45,32 @@ export const EDGE = 5
 export const DEFAULT_SPACING = 3
 /** Bambu Studio's limit for one project */
 export const MAX_PLATES = 36
+/** And for how many filaments one project can hold */
+export const MAX_FILAMENTS = 32
+
+/**
+ * Gives every color a filament slot, sharing one between colors that load the
+ * same filament. There's a second project only if one can't hold them all.
+ */
+export function filamentSlots<F extends { brand: string; type: string; name: string; hex: string }>(
+  colors: { id: number; filament: F }[],
+  max = MAX_FILAMENTS
+): { filaments: F[]; slots: Record<number, number> }[] {
+  const projects: { filaments: F[]; slots: Record<number, number> }[] = []
+  const same = (a: F, b: F): boolean =>
+    a.brand === b.brand && a.type === b.type && a.name === b.name && a.hex === b.hex
+
+  for (const { id, filament } of colors) {
+    let project = projects.at(-1)
+    let found = project?.filaments.findIndex((other) => same(other, filament)) ?? -1
+    if (!project || (found < 0 && project.filaments.length === max)) {
+      projects.push((project = { filaments: [], slots: {} }))
+    }
+    if (found < 0) found = project.filaments.push(filament) - 1
+    project.slots[id] = found + 1
+  }
+  return projects
+}
 
 const overlaps = (a: Area, b: Area): boolean =>
   a.x < b.x + b.width - 1e-6 &&

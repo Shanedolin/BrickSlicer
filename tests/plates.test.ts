@@ -1,8 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import { bedFrom } from '../src/main/bambu'
-import { EDGE, packPlates, plateOrigin, type Bed, type Piece, type Placement } from '../src/shared/plates'
+import {
+  EDGE,
+  filamentSlots,
+  packPlates,
+  plateOrigin,
+  type Bed,
+  type Piece,
+  type Placement
+} from '../src/shared/plates'
 import { parseSliceInfo } from '../src/shared/sliceInfo'
-import { bambuProject } from '../src/shared/threemf'
+import { bambuProject, combineFilaments } from '../src/shared/threemf'
 
 const P1P: Bed = { width: 256, depth: 256, height: 250, keepOut: [{ x: 0, y: 0, width: 18, depth: 28 }] }
 
@@ -97,6 +105,54 @@ describe('Bambu project', () => {
     const instances = [...config.matchAll(/key="instance_id" value="(\d+)"/g)].map((m) => m[1])
     expect(instances).toEqual(['0', '1'])
     expect(config).toContain('Brick &#60;2 x 2&#62;')
+  })
+})
+
+describe('one project for every color', () => {
+  const spool = (name: string) => ({ brand: 'Bambu', type: 'PLA Basic', name, hex: '000000' })
+  const colors = ['Red', 'Blue', 'Red', 'Green'].map((name, i) => ({ id: i + 10, filament: spool(name) }))
+
+  it('shares a slot between colors that load the same filament', () => {
+    const [only, ...rest] = filamentSlots(colors)
+    expect(rest).toEqual([])
+    expect(only.filaments.map((f) => f.name)).toEqual(['Red', 'Blue', 'Green'])
+    expect(only.slots).toEqual({ 10: 1, 11: 2, 12: 1, 13: 3 })
+  })
+
+  it('starts another project only when the slots run out', () => {
+    // The second Red still fits in the full first project
+    expect(filamentSlots(colors, 2).map((project) => project.slots)).toEqual([
+      { 10: 1, 11: 2, 12: 1 },
+      { 13: 1 }
+    ])
+  })
+
+  it('runs filament settings side by side', () => {
+    const joined = combineFilaments([
+      { temp: ['220', '230'], cost: ['20'], compatible_printers: ['P1P', 'X1'], id: 'A' },
+      { temp: ['210', '215'], compatible_printers: ['P1P'], id: 'B' }
+    ])
+    expect(joined).toEqual({
+      temp: ['220', '230', '210', '215'],
+      cost: ['20', '20'],
+      compatible_printers: ['P1P', 'X1'],
+      id: 'A'
+    })
+  })
+
+  it('gives each model its filament slot', () => {
+    const triangle = [0, 0, 0, 1, 0, 0, 0, 1, 1]
+    const config = bambuProject({
+      version: '2.0',
+      meshes: [
+        { name: 'a', positions: triangle },
+        { name: 'b', positions: triangle, extruder: 2 }
+      ],
+      plates: [],
+      bed: P1P,
+      settings: {}
+    })['Metadata/model_settings.config']
+    expect([...config.matchAll(/key="extruder" value="(\d+)"/g)].map((m) => m[1])).toEqual(['1', '2'])
   })
 })
 

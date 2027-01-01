@@ -12,11 +12,11 @@
 
 ![A parts list opened in BrickSlicer](docs/screenshots/overview.png)
 
-Open the CSV parts list of a set or your own build. BrickSlicer finds a 3D model for each piece, repairs it into a printable solid, sorts the pieces by color, suggests a filament for each color and lays them out on build plates. Each color becomes its own Bambu Studio project.
+Open the CSV parts list of a set or your own build. BrickSlicer finds a 3D model for each piece, repairs it into a printable solid, sorts the pieces by color, suggests a filament for each color and lays them out on build plates. Open the whole set as one Bambu Studio project, or one color at a time.
 
 ## Download
 
-Get `BrickSlicer-0.2.0.exe` from [Releases](https://github.com/Shanedolin/BrickSlicer/releases) and run it. There's nothing to install.
+Get `BrickSlicer-0.3.0.exe` from [Releases](https://github.com/Shanedolin/BrickSlicer/releases) and run it. There's nothing to install.
 
 - It takes 15 to 30 seconds to open, because it unpacks itself each time.
 - It isn't code-signed, so Windows may warn you. Choose **More info**, then **Run anyway**.
@@ -28,7 +28,7 @@ Get `BrickSlicer-0.2.0.exe` from [Releases](https://github.com/Shanedolin/BrickS
 2. Drop the file onto BrickSlicer.
 3. Print the fit test: pairs of 2x2 bricks, from looser to tighter. Click the pair that holds but still comes apart.
 4. Pick a filament for each color.
-5. Open a color in Bambu Studio and print it.
+5. Open everything in one project, or one color, in Bambu Studio and print it.
 
 ## Filament colors
 
@@ -46,6 +46,8 @@ Each brick color is shown beside its closest filament, so you can judge the matc
 
 One color per plate, clear of the printer's cutter corner, with print times from Bambu Studio.
 
+**Open in One Project** puts every plate in one Bambu Studio project, each set to its color's filament. Colors that use the same spool share a filament slot. You can also open one color at a time, or download a project for each.
+
 ![Build plates](docs/screenshots/plates.png)
 
 ![One plate up close](docs/screenshots/plate-closeup.png)
@@ -56,7 +58,7 @@ Projects are made for Bambu Lab printers with a 0.4 mm nozzle. Projects for the 
 
 ## Status
 
-This is an early version (0.2). The fit test is new and a full set hasn't been printed with it yet.
+This is an early version (0.3). The fit test is new and a full set hasn't been printed with it yet.
 
 ## Build from source
 

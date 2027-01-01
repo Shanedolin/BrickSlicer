@@ -7,6 +7,7 @@ import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { presetNames } from '../shared/filament'
 import type { Area, Bed } from '../shared/plates'
+import { combineFilaments } from '../shared/threemf'
 import type { Filament } from '../shared/types'
 
 const install = (): string =>
@@ -44,10 +45,10 @@ type Preset = Record<string, unknown>
 export interface Bambu {
   version: string
   printers: Printer[]
-  /** project_settings.config for one printer, one filament and one build plate */
+  /** project_settings.config for one printer, one build plate and its filaments in slot order */
   settings(
     printer: Printer,
-    filament: Pick<Filament, 'brand' | 'type' | 'name' | 'hex'>,
+    filaments: Pick<Filament, 'brand' | 'type' | 'name' | 'hex'>[],
     bedType: string
   ): Promise<Preset>
 }
@@ -166,16 +167,19 @@ export async function loadBambu(): Promise<Bambu | null> {
   return {
     version,
     printers,
-    async settings(printer, { brand, type, name, hex }, bedType) {
-      const filament = await filamentPreset(printer, presetNames({ brand, type, name }))
-      const filamentValues = await preset(filament)
+    async settings(printer, filaments, bedType) {
+      const names = await Promise.all(
+        filaments.map((filament) => filamentPreset(printer, presetNames(filament)))
+      )
+      const presets = await Promise.all(names.map(preset))
       const merged: Preset = {
         ...(await preset(printer.name)),
         ...(await preset(printer.process)),
-        ...filamentValues
+        ...combineFilaments(presets)
       }
       for (const key of PRESET_ONLY) delete merged[key]
-      const variants = [filamentValues.filament_extruder_variant ?? ''].flat()
+      // One entry for the process, one per filament, and one for the printer
+      const blanks = Array<string>(filaments.length + 2).fill('')
       return {
         ...merged,
         version,
@@ -183,14 +187,16 @@ export async function loadBambu(): Promise<Bambu | null> {
         name: 'project_settings',
         printer_settings_id: printer.name,
         print_settings_id: printer.process,
-        filament_settings_id: [filament],
+        filament_settings_id: names,
         // Which filament each nozzle variant's values belong to; Bambu rejects the file without it
-        filament_self_index: variants.map(() => '1'),
-        filament_ids: [filamentValues.filament_id ?? ''],
-        filament_colour: [`#${hex.toUpperCase()}`],
+        filament_self_index: presets.flatMap((values, i) =>
+          [values.filament_extruder_variant ?? ''].flat().map(() => String(i + 1))
+        ),
+        filament_ids: presets.map((values) => values.filament_id ?? ''),
+        filament_colour: filaments.map(({ hex }) => `#${hex.toUpperCase()}`),
         curr_bed_type: bedType,
-        inherits_group: ['', '', ''],
-        different_settings_to_system: ['', '', '']
+        inherits_group: blanks,
+        different_settings_to_system: blanks
       }
     }
   }

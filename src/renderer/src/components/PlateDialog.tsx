@@ -52,7 +52,7 @@ export function PlateDialog({ job, onClose }: { job: PlateJob; onClose: () => vo
       {busy && (
         <>
           <p role="status">
-            {progress && job.kind !== 'open'
+            {progress && progress.total > 1
               ? `Writing color ${progress.done} of ${progress.total}`
               : 'Getting the plates ready…'}
           </p>

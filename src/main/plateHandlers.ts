@@ -4,7 +4,7 @@ import { spawn } from 'node:child_process'
 import { mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { safeName } from '../shared/export'
-import { DEFAULT_SPACING, type Bed } from '../shared/plates'
+import { filamentSlots, DEFAULT_SPACING, type Bed } from '../shared/plates'
 import type { PlateEstimate } from '../shared/sliceInfo'
 import type {
   PlateEstimates,
@@ -14,9 +14,9 @@ import type {
   PlateSettings,
   PlateSetup
 } from '../shared/types'
-import { BED_TYPES, bambuChoices, bambuStudio, loadBambu, type Bambu } from './bambu'
+import { BED_TYPES, bambuChoices, bambuStudio, loadBambu, type Bambu, type Printer } from './bambu'
 import type { createGeometry } from './geometry'
-import type { Rotations } from './geometryMessages'
+import type { ProjectGroup, Rotations } from './geometryMessages'
 import { userFile } from './paths'
 import { slice } from './slicing'
 import { readJson, writeJson } from './store'
@@ -51,22 +51,51 @@ export function registerPlates(geometry: ReturnType<typeof createGeometry>, allo
     }
   }
 
+  /** A project for each color, or with `together`, one that holds every color. */
+  async function groupsFor(
+    request: PlateRequest,
+    installed: Bambu,
+    printer: Printer,
+    together: boolean
+  ): Promise<ProjectGroup[]> {
+    if (together) {
+      const name = `${safeName(request.title)} (all colors)`
+      const projects = filamentSlots(request.colors)
+      return Promise.all(
+        projects.map(async ({ filaments, slots }, i) => ({
+          name: projects.length > 1 ? `${name} ${i + 1}` : name,
+          settings: await installed.settings(printer, filaments, request.bedType),
+          slots
+        }))
+      )
+    }
+
+    const taken = new Set<string>()
+    const groups: ProjectGroup[] = []
+    for (const color of request.colors) {
+      let name = safeName(color.name) || `Color ${color.id}`
+      while (taken.has(name.toLowerCase())) name += ` ${color.id}`
+      taken.add(name.toLowerCase())
+      const settings = await installed.settings(printer, [color.filament], request.bedType)
+      groups.push({ name, settings, slots: { [color.id]: 1 } })
+    }
+    return groups
+  }
+
   async function writeProjects(
     request: PlateRequest,
     folder: string,
-    onProgress: (progress: { done: number; total: number }) => void
+    onProgress: (progress: { done: number; total: number }) => void,
+    together = false
   ): Promise<{ files: string[]; plates: number } | null> {
     const installed = await getBambu()
     const printer = installed?.printers.find((p) => p.name === request.printer)
     if (!installed || !printer) throw new Error('Bambu Studio is needed to make a Bambu project.')
 
-    const settings: Record<number, Record<string, unknown>> = {}
-    for (const color of request.colors) {
-      settings[color.id] = await installed.settings(printer, color.filament, request.bedType)
-    }
+    const groups = await groupsFor(request, installed, printer, together)
     await mkdir(folder, { recursive: true })
     return geometry.run(
-      { type: 'projects', ...(await job(request)), settings, version: installed.version, folder },
+      { type: 'projects', ...(await job(request)), groups, version: installed.version, folder },
       onProgress
     )
   }
@@ -133,17 +162,20 @@ export function registerPlates(geometry: ReturnType<typeof createGeometry>, allo
     return { filePath, plates: made.plates }
   })
 
-  ipcMain.handle('plates:open', async (event, request: PlateRequest) => {
+  ipcMain.handle('plates:open', async (event, request: PlateRequest, together?: boolean) => {
     const exe = bambuStudio()
     if (!exe) throw new Error("Couldn't find Bambu Studio.")
     const folder = userFile(join('bambu-projects', safeName(request.title)))
-    const made = await writeProjects(request, folder, (progress) =>
-      event.sender.send('plates:progress', progress)
+    const made = await writeProjects(
+      request,
+      folder,
+      (progress) => event.sender.send('plates:progress', progress),
+      together
     )
     if (!made) return
     if (made.files.length === 0) throw new Error('None of these parts fit on this printer.')
     spawn(exe, [made.files[0]], { detached: true, stdio: 'ignore' }).unref()
-    // Only the first part of a split color opens; show the rest
+    // Only the first of a split project opens; show the rest
     if (made.files.length > 1) shell.showItemInFolder(made.files[0])
   })
 

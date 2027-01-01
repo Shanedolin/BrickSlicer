@@ -126,8 +126,12 @@ export function PlatesSection({ plates, colors }: { plates: Plates; colors: Plat
         <button
           className="primary"
           disabled={!plan || !setup?.bambu}
-          onClick={() => plates.save('projects')}
+          title="Every color in one Bambu Studio project"
+          onClick={() => plates.open()}
         >
+          Open in One Project
+        </button>
+        <button disabled={!plan || !setup?.bambu} onClick={() => plates.save('projects')}>
           Download all Bambu projects
         </button>
         <button disabled={!plan} onClick={() => plates.save('stls')}>

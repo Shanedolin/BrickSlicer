@@ -5,6 +5,8 @@ export interface ProjectMesh {
   name: string
   /** Triangle corners in millimetres, Z up, centred on x and y and resting on z = 0 */
   positions: ArrayLike<number>
+  /** Filament slot, counting from 1 */
+  extruder?: number
 }
 
 export interface ProjectPlate {
@@ -28,6 +30,31 @@ const escape = (text: string): string =>
 const number = (value: number): string => String(Math.round(value * 1e5) / 1e5)
 
 const XML = '<?xml version="1.0" encoding="UTF-8"?>\n'
+
+/** Lists in a filament preset that describe the preset, not the filament */
+const NOT_PER_FILAMENT = [
+  'compatible_printers',
+  'compatible_prints',
+  'compatible_printers_condition',
+  'compatible_prints_condition'
+]
+
+/**
+ * Joins filament presets for a project's settings, where each list holds the
+ * first filament's values, then the second's, and so on.
+ */
+export function combineFilaments(presets: Record<string, unknown>[]): Record<string, unknown> {
+  const combined: Record<string, unknown> = {}
+  for (const key of new Set(presets.flatMap(Object.keys))) {
+    const first = presets.find((preset) => preset[key] !== undefined)![key]
+    combined[key] =
+      Array.isArray(first) && !NOT_PER_FILAMENT.includes(key)
+        ? // Every filament needs its place in the list, even one that doesn't say
+          presets.flatMap((preset) => (preset[key] ?? first) as unknown[])
+        : first
+  }
+  return combined
+}
 
 /** Shares corners between triangles, so the slicer sees a closed surface. */
 function meshXml(positions: ArrayLike<number>): { xml: string; height: number } {
@@ -97,7 +124,7 @@ export function bambuProject({ version, meshes, plates, bed, settings }: Project
   const names = meshes.map(
     (mesh, i) =>
       `<object id="${i + 1}"><metadata key="name" value="${escape(mesh.name)}"/>` +
-      '<metadata key="extruder" value="1"/></object>'
+      `<metadata key="extruder" value="${mesh.extruder ?? 1}"/></object>`
   )
 
   return {

@@ -104,8 +104,8 @@ port.on('message', async (request: GeometryRequest) => {
         return reply({ id, result: await (await plates()).plan(what, bed, rotations) })
       }
       case 'projects': {
-        const { request: what, bed, settings, version, rotations, folder } = request
-        const made = await (await plates()).projects(what, bed, settings, version, rotations, folder, onProgress)
+        const { request: what, bed, groups, version, rotations, folder } = request
+        const made = await (await plates()).projects(what, bed, groups, version, rotations, folder, onProgress)
         return reply({ id, result: made })
       }
       case 'plateStls': {

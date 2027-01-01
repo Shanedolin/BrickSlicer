@@ -98,11 +98,15 @@ export function usePlates({ title, scale, fit, colors, ready, turns }: Input) {
       kind,
       done: kind === 'projects' ? window.api.saveProjects(request()) : window.api.savePlateStls(request())
     })
-  const open = (colorId: number): void =>
+  // With no color, every color goes into one project
+  const open = (colorId?: number): void =>
     setJob({
       id: ++jobs,
       kind: 'open',
-      done: window.api.openPlates(request(colors.filter((c) => c.id === colorId)))
+      done:
+        colorId === undefined
+          ? window.api.openPlates(request(), true)
+          : window.api.openPlates(request(colors.filter((c) => c.id === colorId)))
     })
   const close = useCallback(() => setJob(null), [])
 

@@ -11,7 +11,7 @@ import { share } from '../shared/solid/heal'
 import { writeStl } from '../shared/stl'
 import { bambuProject, type ProjectMesh, type ProjectPlate } from '../shared/threemf'
 import type { PlateColor, PlatePlan, PlateRequest, PlateShape, Progress } from '../shared/types'
-import type { Rotations } from './geometryMessages'
+import type { ProjectGroup, Rotations } from './geometryMessages'
 
 /** The solid that will print: centred, resting on the bed, turned and scaled */
 export type Oriented = (
@@ -137,11 +137,11 @@ export function createPlating(oriented: Oriented, wasm: ManifoldToplevel) {
     return { ids, meshes: built }
   }
 
-  /** One project per color, split when there are more plates than Bambu Studio allows. */
+  /** A project per group, split when there are more plates than Bambu Studio allows. */
   async function projects(
     request: PlateRequest,
     bed: Bed,
-    settings: Record<number, Record<string, unknown>>,
+    groups: ProjectGroup[],
     version: string,
     rotations: Rotations,
     folder: string,
@@ -151,54 +151,76 @@ export function createPlating(oriented: Oriented, wasm: ManifoldToplevel) {
     const planned = await plan(request, bed, rotations)
     const files: string[] = []
     const list: string[] = []
-    const taken = new Set<string>()
     let total = 0
+    let colorsDone = 0
 
-    for (const [index, color] of request.colors.entries()) {
-      if (cancels !== started) return null
-      const mine = planned.colors[index]
-      const { ids, meshes: built } = await meshes(request, color, mine, rotations)
-      const parts = Math.ceil(mine.plates.length / MAX_PLATES)
-
-      let name = safeName(color.name) || `Color ${color.id}`
-      while (taken.has(name.toLowerCase())) name += ` ${color.id}`
-      taken.add(name.toLowerCase())
-
-      for (let part = 0; part < parts; part++) {
-        const plates: ProjectPlate[] = mine.plates
-          .slice(part * MAX_PLATES, (part + 1) * MAX_PLATES)
-          .map((items, p) => ({
-            name: `${color.name} ${part * MAX_PLATES + p + 1}`,
-            items: items.map(({ id, x, y, turned }) => ({ mesh: ids.indexOf(id), x, y, turned }))
+    for (const group of groups) {
+      const colors = request.colors.filter((color) => color.id in group.slots)
+      const built: ProjectMesh[] = []
+      const all: (ProjectPlate & { color: PlateColor })[] = []
+      for (const color of colors) {
+        if (cancels !== started) return null
+        const mine = planned.colors.find((other) => other.id === color.id)!
+        const made = await meshes(request, color, mine, rotations)
+        // A part in two colors is two objects, one for each filament
+        const first = built.length
+        built.push(...made.meshes.map((mesh) => ({ ...mesh, extruder: group.slots[color.id] })))
+        all.push(
+          ...mine.plates.map((items, p) => ({
+            color,
+            name: `${color.name} ${p + 1}`,
+            items: items.map(({ id, x, y, turned }) => ({
+              mesh: first + made.ids.indexOf(id),
+              x,
+              y,
+              turned
+            }))
           }))
+        )
+        onProgress({ done: ++colorsDone, total: request.colors.length })
+      }
+
+      const parts = Math.ceil(all.length / MAX_PLATES)
+      for (let part = 0; part < parts; part++) {
+        const plates = all.slice(part * MAX_PLATES, (part + 1) * MAX_PLATES)
         // Only the meshes on these plates go in this file
         const used = [...new Set(plates.flatMap((plate) => plate.items.map((item) => item.mesh)))]
-        for (const plate of plates) {
-          for (const item of plate.items) item.mesh = used.indexOf(item.mesh)
-        }
         const content = bambuProject({
           version,
           meshes: used.map((m) => built[m]),
-          plates,
+          plates: plates.map(({ name, items }) => ({
+            name,
+            items: items.map((item) => ({ ...item, mesh: used.indexOf(item.mesh) }))
+          })),
           bed,
-          settings: settings[color.id]
+          settings: group.settings
         })
-        const fileName = parts > 1 ? `${name} (${part + 1} of ${parts}).3mf` : `${name}.3mf`
+        const fileName = parts > 1 ? `${group.name} (${part + 1} of ${parts}).3mf` : `${group.name}.3mf`
         const zipped = zipSync(
           Object.fromEntries(Object.entries(content).map(([path, text]) => [path, strToU8(text)]))
         )
         await writeFile(join(folder, fileName), zipped)
         files.push(join(folder, fileName))
         total += plates.length
-        list.push(
-          `${fileName}: load ${color.filament.brand} ${color.filament.type} ${color.filament.name}, ` +
-            `${plates.length} plate(s), ${plates.reduce((sum, p) => sum + p.items.length, 0)} pieces`
-        )
+
+        const inFile = colors.filter((color) => plates.some((plate) => plate.color === color))
+        if (colors.length > 1) list.push(`${fileName}: ${plates.length} plate(s)`)
+        for (const color of inFile) {
+          const own = plates.filter((plate) => plate.color === color)
+          const load = `load ${color.filament.brand} ${color.filament.type} ${color.filament.name}`
+          const count = `${own.length} plate(s), ${own.reduce((sum, p) => sum + p.items.length, 0)} pieces`
+          list.push(
+            colors.length > 1
+              ? `  ${color.name}: ${load} (filament ${group.slots[color.id]}), ${count}`
+              : `${fileName}: ${load}, ${count}`
+          )
+        }
       }
-      for (const { label, quantity, reason: why } of mine.leftOut) {
-        list.push(`  NOT INCLUDED: ${quantity} x ${label} (${color.name}): ${why}`)
+      for (const color of colors) {
+        for (const { label, quantity, reason: why } of planned.colors.find((c) => c.id === color.id)!.leftOut) {
+          list.push(`  NOT INCLUDED: ${quantity} x ${label} (${color.name}): ${why}`)
+        }
       }
-      onProgress({ done: index + 1, total: request.colors.length })
     }
 
     await writeFile(

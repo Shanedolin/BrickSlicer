@@ -279,8 +279,11 @@ export interface AppApi {
   saveProjects(request: PlateRequest): Promise<PlateExport | null>
   /** Asks where to save a zip of one STL per plate; null if cancelled */
   savePlateStls(request: PlateRequest): Promise<PlateExport | null>
-  /** Makes the project for the request's one color and opens it */
-  openPlates(request: PlateRequest): Promise<void>
+  /**
+   * Makes the project for the request's one color and opens it, or with
+   * `together`, one project holding all of its colors.
+   */
+  openPlates(request: PlateRequest, together?: boolean): Promise<void>
   cancelPlates(): Promise<void>
   onPlateProgress(listener: (progress: Progress) => void): () => void
   /** Slices everything in Bambu Studio, out of sight; null if cancelled */
