@@ -1,0 +1,74 @@
+{
+  "name": "brick-slicer",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "description": "Turns a Rebrickable parts list into printable bricks",
+  "author": "BrickSlicer",
+  "main": "./out/main/index.js",
+  "build": {
+    "appId": "com.brickslicer.app",
+    "productName": "BrickSlicer",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "out/**/*"
+    ],
+    "electronLanguages": [
+      "en-US"
+    ],
+    "extraResources": [
+      {
+        "from": "resources/library",
+        "to": "library"
+      },
+      {
+        "from": "resources/data",
+        "to": "data"
+      }
+    ],
+    "win": {
+      "target": "portable",
+      "artifactName": "BrickSlicer-${version}.${ext}"
+    }
+  },
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "data": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/fetch-data.mjs",
+    "predev": "npm run data",
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "dist": "npm run data && npm run build && electron-builder --win",
+    "prestart": "npm run data && npm run build",
+    "start": "electron-vite preview --skipBuild",
+    "typecheck": "tsc -p tsconfig.node.json && tsc -p tsconfig.web.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "fflate": "^0.8.4",
+    "manifold-3d": "^4.0.0",
+    "node-stream-zip": "^1.17.0",
+    "papaparse": "^5.7.2"
+  },
+  "devDependencies": {
+    "@react-three/fiber": "^9.8.2",
+    "@types/node": "^24.19.5",
+    "@types/papaparse": "^5.5.3",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.188.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "electron": "^45.8.3",
+    "electron-builder": "^26.18.0",
+    "electron-vite": "^6.0.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "three": "^0.188.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}

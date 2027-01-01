@@ -1,0 +1,208 @@
+/**
+ * Reads the installed Bambu Studio: its printers, presets and current choices.
+ * Presets are read from the user's own install rather than shipped with the app.
+ */
+import { existsSync } from 'node:fs'
+import { readFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import type { Area, Bed } from '../shared/plates'
+
+const install = (): string =>
+  join(process.env.ProgramFiles ?? 'C:\\Program Files', 'Bambu Studio')
+
+export function bambuStudio(): string | null {
+  const path = join(install(), 'bambu-studio.exe')
+  return existsSync(path) ? path : null
+}
+
+/** Bambu's own list of filament colors, read from the install so it isn't shipped with the app */
+export const bambuColorsFile = (): string =>
+  join(install(), 'resources', 'profiles', 'BBL', 'filament', 'filaments_color_codes.json')
+
+const NOZZLE = ' 0.4 nozzle'
+
+/** The order of Bambu Studio's BedType setting, which it saves as a number */
+export const BED_TYPES = [
+  'Cool Plate',
+  'Engineering Plate',
+  'High Temp Plate',
+  'Textured PEI Plate',
+  'Supertack Plate'
+]
+
+export interface Printer {
+  name: string
+  bed: Bed
+  process: string
+  filament: string
+}
+
+type Preset = Record<string, unknown>
+
+export interface Bambu {
+  version: string
+  printers: Printer[]
+  /** project_settings.config for one printer, one filament and one build plate */
+  settings(printer: Printer, filamentType: string, hex: string, bedType: string): Promise<Preset>
+}
+
+/** Bambu writes polygons as ["0x0", "256x0", ...]. Returns the box around one. */
+function box(points: unknown): Area | null {
+  if (!Array.isArray(points)) return null
+  const corners = points.join(',').split(',').map((point) => point.split('x').map(Number))
+  const xs = corners.map((c) => c[0])
+  const ys = corners.map((c) => c[1])
+  const area = {
+    x: Math.min(...xs),
+    y: Math.min(...ys),
+    width: Math.max(...xs) - Math.min(...xs),
+    depth: Math.max(...ys) - Math.min(...ys)
+  }
+  return area.width > 0 && area.depth > 0 ? area : null
+}
+
+export function bedFrom(machine: Preset): Bed {
+  const printable = box(machine.printable_area)!
+  const keepOut = box(machine.bed_exclude_area)
+  // Two-nozzle printers can't reach everywhere with both
+  const reaches = ((machine.extruder_printable_area as string[] | undefined) ?? []).flatMap(
+    (area) => box([area]) ?? []
+  )
+  const reach = reaches.length
+    ? reaches.reduce((a, b) => {
+        const x = Math.max(a.x, b.x)
+        const y = Math.max(a.y, b.y)
+        return {
+          x,
+          y,
+          width: Math.min(a.x + a.width, b.x + b.width) - x,
+          depth: Math.min(a.y + a.depth, b.y + b.depth) - y
+        }
+      })
+    : undefined
+  return {
+    width: printable.width,
+    depth: printable.depth,
+    height: Number(machine.printable_height),
+    keepOut: keepOut ? [keepOut] : [],
+    reach
+  }
+}
+
+/** Preset bookkeeping that doesn't belong in a project */
+const PRESET_ONLY = ['type', 'name', 'from', 'inherits', 'include', 'instantiation', 'setting_id', 'filament_id', 'description']
+
+export async function loadBambu(): Promise<Bambu | null> {
+  if (!bambuStudio()) return null
+  const profiles = join(install(), 'resources', 'profiles')
+  const read = async (path: string): Promise<Preset> => JSON.parse(await readFile(path, 'utf8'))
+
+  let index: Preset
+  try {
+    index = await read(join(profiles, 'BBL.json'))
+  } catch {
+    return null
+  }
+  const paths = new Map<string, string>()
+  for (const list of ['machine_list', 'process_list', 'filament_list']) {
+    for (const entry of index[list] as { name: string; sub_path: string }[]) {
+      paths.set(entry.name, entry.sub_path)
+    }
+  }
+
+  const cache = new Map<string, Promise<Preset>>()
+  /** A preset with everything it inherits and includes filled in. */
+  function preset(name: string): Promise<Preset> {
+    let found = cache.get(name)
+    if (!found) {
+      found = (async () => {
+        const path = paths.get(name)
+        if (!path) throw new Error(`Bambu Studio has no preset called "${name}".`)
+        const own = await read(join(profiles, 'BBL', path))
+        const merged = own.inherits ? { ...(await preset(own.inherits as string)) } : {}
+        for (const template of (own.include as string[] | undefined) ?? []) {
+          Object.assign(merged, await preset(template))
+        }
+        return Object.assign(merged, own)
+      })()
+      cache.set(name, found)
+    }
+    return found
+  }
+
+  const names = [...paths.keys()].filter((n) => n.startsWith('Bambu Lab ') && n.endsWith(NOZZLE))
+  const printers = (
+    await Promise.all(
+      names.map(async (name): Promise<Printer | null> => {
+        const machine = await preset(name)
+        const quality = machine.default_print_profile as string
+        const filament = [machine.default_filament_profile].flat()[0] as string
+        if (!quality || !filament || !box(machine.printable_area)) return null
+        return { name, bed: bedFrom(machine), process: quality, filament }
+      })
+    )
+  ).flatMap((printer) => printer ?? [])
+
+  /** The preset for, say, PLA Matte on this printer; the printer's usual one if there is none. */
+  async function filamentPreset(printer: Printer, type: string): Promise<string> {
+    for (const name of paths.keys()) {
+      if (!name.startsWith(`Bambu ${type} @`)) continue
+      const compatible = (await preset(name)).compatible_printers as string[] | undefined
+      if (compatible?.includes(printer.name)) return name
+    }
+    return printer.filament
+  }
+
+  const version = String(index.version)
+
+  return {
+    version,
+    printers,
+    async settings(printer, filamentType, hex, bedType) {
+      const filament = await filamentPreset(printer, filamentType)
+      const filamentValues = await preset(filament)
+      const merged: Preset = {
+        ...(await preset(printer.name)),
+        ...(await preset(printer.process)),
+        ...filamentValues
+      }
+      for (const key of PRESET_ONLY) delete merged[key]
+      const variants = [filamentValues.filament_extruder_variant ?? ''].flat()
+      return {
+        ...merged,
+        version,
+        from: 'project',
+        name: 'project_settings',
+        printer_settings_id: printer.name,
+        print_settings_id: printer.process,
+        filament_settings_id: [filament],
+        // Which filament each nozzle variant's values belong to; Bambu rejects the file without it
+        filament_self_index: variants.map(() => '1'),
+        filament_ids: [filamentValues.filament_id ?? ''],
+        filament_colour: [`#${hex.toUpperCase()}`],
+        curr_bed_type: bedType,
+        inherits_group: ['', '', ''],
+        different_settings_to_system: ['', '', '']
+      }
+    }
+  }
+}
+
+/** The printer and build plate currently selected in Bambu Studio. */
+export async function bambuChoices(): Promise<{ printer?: string; bedType?: string }> {
+  try {
+    const text = await readFile(join(process.env.APPDATA ?? '', 'BambuStudio', 'BambuStudio.conf'), 'utf8')
+    // A checksum line follows the JSON
+    const conf = JSON.parse(text.slice(0, text.lastIndexOf('}') + 1)) as {
+      presets?: { machine?: string }
+      app?: { curr_bed_type?: string }
+    }
+    return {
+      // LEGO detail needs the 0.4 nozzle preset, whichever is selected
+      printer: conf.presets?.machine?.replace(/ \d\.\d nozzle$/, NOZZLE),
+      bedType: BED_TYPES[Number(conf.app?.curr_bed_type) - 1]
+    }
+  } catch {
+    return {}
+  }
+}
