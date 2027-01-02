@@ -19,6 +19,17 @@ function arrange(colors: PlateColor[], plan: PlatePlan, printer: IDitherPrinter,
   return { rows: new Map(rows.map((row) => [row.id, row])), ...packed }
 }
 
+/** Opens the color-mixing section and scrolls down to it. */
+export function showColorMixing(): void {
+  const section = document.getElementById('color-mixing')!
+  const details = section.querySelector('details')!
+  const scroll = (): void => section.scrollIntoView({ behavior: 'smooth' })
+  if (details.open) return scroll()
+  // The plate pictures are only drawn once it's open, so wait for them
+  details.addEventListener('toggle', () => requestAnimationFrame(scroll), { once: true })
+  details.open = true
+}
+
 interface Props {
   colors: PlateColor[]
   plates: Plates
@@ -48,7 +59,7 @@ export function ColorMixing({ colors, plates, ready, unresolved, omitted }: Prop
   const bed = IDITHER_BEDS[printer]
 
   return (
-    <section className="color-mixing">
+    <section className="color-mixing" id="color-mixing">
       <details className="panel" onToggle={(event) => setOpen(event.currentTarget.open)}>
         <summary>
           <h2>Color-mixing printers</h2>
@@ -60,8 +71,8 @@ export function ColorMixing({ colors, plates, ready, unresolved, omitted }: Prop
           <a href="https://idither.com/bricks" target="_blank" rel="noreferrer">
             iDither
           </a>{' '}
-          is a separate website by AntonKhakhalin that matches the brick colors to your spools. BrickSlicer saves
-          the files on your computer. You need an iDither account to download what it makes.
+          is a separate website. BrickSlicer saves the files on your computer. You need an iDither account to download
+          what it makes.
         </p>
 
         <div className="toolbar">

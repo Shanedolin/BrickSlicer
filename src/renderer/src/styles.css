@@ -1056,6 +1056,10 @@ dialog.big-plate .plate-map {
   }
 }
 
+.color-mixing {
+  scroll-margin-top: 72px;
+}
+
 .color-mixing summary {
   cursor: pointer;
 }

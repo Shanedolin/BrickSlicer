@@ -54,7 +54,7 @@ One color per plate, clear of the printer's cutter corner, with print times from
 
 ## Color-mixing printers
 
-For printers that blend filaments as they print, such as the Snapmaker U1. Open **Color-mixing printers** at the bottom of a parts list and save the files, then drag them into [iDither](https://idither.com/bricks) one plate at a time. Your other exports aren't affected.
+For printers that blend filaments as they print, such as the Snapmaker U1. Click **Export to iDither** at the top of a parts list, save the files, then drag them into [iDither](https://idither.com/bricks) one plate at a time. Your other exports aren't affected.
 
 iDither is a separate website run by [AntonKhakhalin](https://github.com/AntonKhakhalin), who contributed this export. You need an account there to download what it makes. BrickSlicer only saves files on your computer.
 

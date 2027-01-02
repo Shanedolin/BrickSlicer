@@ -4,6 +4,7 @@ import type { Progress } from '../../../shared/types'
 import { duration } from '../duration'
 import { plural } from '../plural'
 import { weight } from '../weight'
+import { showColorMixing } from './ColorMixing'
 import type { Plates } from './usePlates'
 
 interface Props {
@@ -137,6 +138,9 @@ export function SetHeader(props: Props) {
         </button>
         <button disabled={!canMake} onClick={() => plates.save('projects')}>
           Download Bambu projects
+        </button>
+        <button disabled={!plates.plan} onClick={showColorMixing}>
+          Export to iDither
         </button>
       </div>
 
