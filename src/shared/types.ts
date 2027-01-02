@@ -178,11 +178,13 @@ export interface About {
 export type TurnAxis = 'x' | 'y' | 'z' | 'auto'
 
 export interface PlateColor {
+  /** Rebrickable source swatch, independent of the chosen spool. */
+  rgb: string
   id: number
   name: string
   /** What to load for this color */
   filament: { brand: string; name: string; type: string; hex: string }
-  items: { ldrawId: string; label: string; quantity: number }[]
+  items: { ldrawId: string; label: string; quantity: number; artworkId?: string }[]
 }
 
 export interface PlateSettings {
@@ -229,7 +231,7 @@ export interface PlatePlan {
 }
 
 export interface PlateExport {
-  /** The folder or zip that was written */
+  /** The folder, zip or 3MF that was written */
   filePath: string
   plates: number
 }
@@ -275,6 +277,8 @@ export interface AppApi {
   plateSetup(): Promise<PlateSetup>
   savePlateSettings(settings: PlateSettings): Promise<void>
   planPlates(request: PlateRequest): Promise<PlatePlan>
+  saveIDither(request: PlateRequest, printer: import('./iditherBeds').IDitherPrinter): Promise<PlateExport | null>
+  dragIDither(filePath: string): void
   /** Asks for a folder and writes a Bambu project per color; null if cancelled */
   saveProjects(request: PlateRequest): Promise<PlateExport | null>
   /** Asks where to save a zip of one STL per plate; null if cancelled */

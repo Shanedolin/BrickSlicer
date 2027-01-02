@@ -10,6 +10,8 @@ function subscribe<T>(channel: string, listener: (value: T) => void): () => void
 
 const api: AppApi = {
   about: () => ipcRenderer.invoke('app:about'),
+  saveIDither: (request, printer) => ipcRenderer.invoke('plates:idither', request, printer),
+  dragIDither: (filePath) => ipcRenderer.send('plates:dragIDither', filePath),
   pickFile: () => ipcRenderer.invoke('project:pick'),
   openFile: (filePath) => ipcRenderer.invoke('project:open', filePath),
   openDropped: (file) => ipcRenderer.invoke('project:open', webUtils.getPathForFile(file)),

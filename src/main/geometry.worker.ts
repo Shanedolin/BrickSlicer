@@ -46,7 +46,7 @@ function printer() {
 
 function plates() {
   plating ??= Promise.all([printer(), loadManifold()])
-    .then(([{ oriented }, wasm]) => createPlating(oriented, wasm))
+    .then(([printing, wasm]) => createPlating(printing, wasm))
     .catch((error) => {
       plating = null
       throw error
@@ -106,6 +106,11 @@ port.on('message', async (request: GeometryRequest) => {
       case 'projects': {
         const { request: what, bed, groups, version, rotations, folder } = request
         const made = await (await plates()).projects(what, bed, groups, version, rotations, folder, onProgress)
+        return reply({ id, result: made })
+      }
+      case 'idither': {
+        const { request: what, bed, rotations, filePath } = request
+        const made = await (await plates()).idither(what, bed, rotations, filePath, onProgress)
         return reply({ id, result: made })
       }
       case 'plateStls': {

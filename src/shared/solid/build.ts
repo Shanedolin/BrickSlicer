@@ -107,18 +107,24 @@ function resizeBoss(name: string, triangles: number[], grow: number): number[] {
   return out
 }
 
-interface Plane {
+export interface WallMove {
   axis: number
   value: number
   shift: number
 }
 
-/**
- * Pulls the flat outer walls of a part inwards, leaving room for its neighbours.
- * Changes `soup` in place and says which planes moved.
- */
-function insetWalls(soup: number[], gap: number): Plane[] {
-  const moved: Plane[] = []
+/** Apply the same fit adjustment to the solid and its printed artwork. */
+export function moveWalls(soup: number[], moved: WallMove[]): void {
+  for (let k = 0; k < soup.length; k += 3) {
+    for (const { axis, value, shift } of moved) {
+      if (Math.abs(soup[k + axis] - value) < 0.01) soup[k + axis] += shift
+    }
+  }
+}
+
+/** Pull the flat outer walls inward and return the planes that moved. */
+function insetWalls(soup: number[], gap: number): WallMove[] {
+  const moved: WallMove[] = []
   if (gap <= 0) return moved
   for (const axis of [0, 2]) {
     let min = Infinity
@@ -141,15 +147,13 @@ function insetWalls(soup: number[], gap: number): Plane[] {
       if (isWall) moved.push({ axis, value, shift })
     }
   }
-  for (let k = 0; k < soup.length; k += 3) {
-    for (const { axis, value, shift } of moved) {
-      if (Math.abs(soup[k + axis] - value) < 0.01) soup[k + axis] += shift
-    }
-  }
+  moveWalls(soup, moved)
   return moved
 }
 
 export interface Solid {
+  /** LDraw planes shifted during fitting, also used to register printed artwork. */
+  wallMoves: WallMove[]
   /** Triangle corners in LDraw units, 9 numbers per triangle */
   positions: Float32Array
   /** Cubic LDraw units */
@@ -293,6 +297,7 @@ export function createSolidBuilder(
     })
     return {
       positions,
+      wallMoves: moved,
       volume: solid.volume(),
       pieces: solid.decompose().map(keep).length,
       hasTopStuds: shell.studs.some(isTopStud),

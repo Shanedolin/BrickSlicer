@@ -9,15 +9,18 @@ import { fitAtScale, NOMINAL_FIT, TEST_BRICKS, type Fit } from '../shared/fit'
 import { CUSTOM } from '../shared/ldraw/resolve'
 import { createShellBuilder } from '../shared/ldraw/shell'
 import type { LdrawSource } from '../shared/ldraw/source'
-import { createSolidBuilder, MM_PER_LDU } from '../shared/solid/build'
+import { createArtworkReader } from '../shared/ldraw/artwork'
+import { paintFaces } from '../shared/ldraw/paint'
+import { createSolidBuilder, MM_PER_LDU, moveWalls, type WallMove } from '../shared/solid/build'
 import { autoRotation, onBed, rotate, UPRIGHT } from '../shared/solid/orient'
 import { testCard, type TestBrick } from '../shared/solid/testBrick'
 import { parseStl, writeStl } from '../shared/stl'
-import type { ExportRequest, PrintCheck, PrintModel, Progress } from '../shared/types'
+import type { ExportRequest, PlateColor, PlateRequest, PrintCheck, PrintModel, Progress } from '../shared/types'
 import type { Rotations } from './geometryMessages'
 
 /** Millimetres with Z up, not yet turned for printing */
 interface Printable {
+  wallMoves: WallMove[]
   positions: Float32Array
   volume: number
   hasTopStuds: boolean
@@ -52,6 +55,7 @@ const reason = (error: unknown): string => (error instanceof Error ? error.messa
 
 export function createPrinting(source: LdrawSource, wasm: ManifoldToplevel, customDir: string) {
   const shells = createShellBuilder(source)
+  const artwork = createArtworkReader(source)
   const solids = createSolidBuilder(wasm, shells.primitive)
   const cache = new Map<string, Printable | { error: string }>()
   let cancelled = false
@@ -65,7 +69,7 @@ export function createPrinting(source: LdrawSource, wasm: ManifoldToplevel, cust
       try {
         if (isOwn) {
           const positions = parseStl(await readFile(join(customDir, basename(ldrawId.slice(CUSTOM.length)))))
-          found = { positions, volume: volumeOf(positions), hasTopStuds: false, axes: [], isOwn: true }
+          found = { wallMoves: [], positions, volume: volumeOf(positions), hasTopStuds: false, axes: [], isOwn: true }
         } else {
           const solid = solids.build(shells.part(ldrawId), fit)
           if (solid.pieces > 1) throw new Error(`it comes out in ${solid.pieces} loose pieces`)
@@ -78,6 +82,7 @@ export function createPrinting(source: LdrawSource, wasm: ManifoldToplevel, cust
           }
           found = {
             positions,
+            wallMoves: solid.wallMoves,
             volume: solid.volume * MM_PER_LDU ** 3,
             hasTopStuds: solid.hasTopStuds,
             axes: solid.axes.map(([x, y, z]) => [x, z, -y]),
@@ -103,6 +108,29 @@ export function createPrinting(source: LdrawSource, wasm: ManifoldToplevel, cust
 
   return {
     oriented,
+    // Triangle order and winding survive rotation, scaling, placement and copying.
+    // Compute selectors once in the mold's frame, before any of those transforms.
+    paintFor(request: PlateRequest) {
+      const fit = fitAtScale(request.fit, request.scale)
+      return async (item: PlateColor['items'][number], slotFor: (rgb: string, name: string) => number) => {
+        if (!item.artworkId) return null
+        const model = await printable(item.ldrawId, fit)
+        if (model.isOwn) return null
+        try {
+          const ink = artwork(item.artworkId)
+          for (const triangle of ink) moveWalls(triangle.xyz, model.wallMoves)
+          const positions = new Float32Array(model.positions.length)
+          for (let k = 0; k < positions.length; k += 3) {
+            positions[k] = model.positions[k] / MM_PER_LDU
+            positions[k + 1] = -model.positions[k + 2] / MM_PER_LDU
+            positions[k + 2] = model.positions[k + 1] / MM_PER_LDU
+          }
+          return paintFaces(positions, ink, slotFor, request.scale)
+        } catch (error) {
+          throw new Error(`${item.label} (${item.artworkId}): ${reason(error)} Uncheck “Include printed designs” to export plain bricks.`)
+        }
+      }
+    },
     async check(ldrawIds: string[], onProgress: (progress: Progress) => void): Promise<PrintCheck[]> {
       const results: PrintCheck[] = []
       for (const [index, ldrawId] of ldrawIds.entries()) {

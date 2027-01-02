@@ -10,13 +10,16 @@ import type {
   Progress
 } from '../../../shared/types'
 import type { Fit } from '../../../shared/fit'
+import type { IDitherPrinter } from '../../../shared/iditherBeds'
+import { DEFAULT_SPACING } from '../../../shared/plates'
 import { errorText } from '../errorText'
 
 /** A save or open in progress */
 export interface PlateJob {
   /** Tells one job's dialog from the next */
   id: number
-  kind: 'projects' | 'stls' | 'open'
+  kind: 'projects' | 'stls' | 'open' | 'idither'
+  printer?: IDitherPrinter
   done: Promise<PlateExport | null | void>
 }
 
@@ -98,6 +101,14 @@ export function usePlates({ title, scale, fit, colors, ready, turns }: Input) {
       kind,
       done: kind === 'projects' ? window.api.saveProjects(request()) : window.api.savePlateStls(request())
     })
+  // This path is independent of Bambu Studio, even if its profile reader failed.
+  const saveIDither = (printer: IDitherPrinter, designs: boolean): void => {
+    const source = designs ? colors : colors.map(color => ({
+      ...color, items: color.items.map(({ artworkId: _artwork, ...item }) => item)
+    }))
+    const plate = { title, scale, fit, colors: source, printer, bedType: '', spacing: settings?.spacing ?? DEFAULT_SPACING }
+    setJob({ id: ++jobs, kind: 'idither', printer, done: window.api.saveIDither(plate, printer) })
+  }
   // With no color, every color goes into one project
   const open = (colorId?: number): void =>
     setJob({
@@ -155,6 +166,7 @@ export function usePlates({ title, scale, fit, colors, ready, turns }: Input) {
     job,
     close,
     save,
+    saveIDither,
     open,
     slice,
     slicing,

@@ -22,6 +22,7 @@ import type {
 import { describeFile } from '../describeFile'
 import { errorText } from '../errorText'
 import { PLA_DENSITY, weight } from '../weight'
+import { designFor } from '../../../shared/ldraw/design'
 import { Checklist } from './Checklist'
 import { ExportDialog, startExport, type Export } from './ExportDialog'
 import { FitSection } from './FitSection'
@@ -244,7 +245,7 @@ export function Workspace({
       const match = resolutions[line.part]?.match
       const quantity = printCount(line, selection)
       if (line.colorId !== color.id || !match || quantity === 0) return []
-      return { ldrawId: match.ldrawId, label: `${line.part} ${line.name ?? ''}`.trim(), quantity }
+      return { ldrawId: match.ldrawId, artworkId: designFor(line, resolutions[line.part]), label: `${line.part} ${line.name ?? ''}`.trim(), quantity }
     })
     if (items.length === 0) return []
     const { filament } = filamentFor(color, filaments, settings)
@@ -254,13 +255,18 @@ export function Workspace({
       type: 'PLA Basic',
       hex: color.rgb
     }
-    return [{ id: color.id, name: color.name, filament: { brand, name, type, hex }, items }]
+    return [{ id: color.id, name: color.name, rgb: color.rgb, filament: { brand, name, type, hex }, items }]
   })
   const plates = usePlates({ title, scale, fit: activeProfile(fit), colors: plateColors, ready, turns })
 
   return (
     <main className="workspace">
       <SetHeader
+        idither={{
+          colors: plateColors, ready,
+          unresolved: printable.filter(line => line.printed && printCount(line, selection) &&
+            !designFor(line, resolutions[line.part])).map(line => line.part)
+        }}
         title={title}
         set={set}
         totals={summarize(lines, selection)}
