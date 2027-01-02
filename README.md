@@ -8,6 +8,8 @@
 
 <p align="center">
   <a href="https://github.com/Shanedolin/BrickSlicer/releases">Download for Windows</a>
+  &nbsp;·&nbsp;
+  <a href="https://ko-fi.com/shanedolin">Support me on Ko-fi</a>
 </p>
 
 ![A parts list opened in BrickSlicer](docs/screenshots/overview.png)

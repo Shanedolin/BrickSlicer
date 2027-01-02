@@ -25,6 +25,9 @@ export function AboutDialog({ onClose }: { onClose: () => void }) {
       <p>
         {about && `Version ${about.version}. `}Turns a Rebrickable parts list into printable bricks.
       </p>
+      <p>
+        Free and open source. If you like it, you can <Link to="https://ko-fi.com/shanedolin">support it on Ko-fi</Link>.
+      </p>
 
       <h3>Part models</h3>
       <p>
