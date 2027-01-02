@@ -78,6 +78,12 @@ npm run dev
 | `npm run typecheck` | Type check |
 | `npm run data -- --force` | Downloads the newest library and data (same as **Update library** in the app) |
 
+### Build on an Apple Silicon Mac
+
+Run `npm ci` and `npm run dist:mac` from the project folder. Open `dist/mac-arm64/BrickSlicer.app`. The build uses the Mac's `codesign` tool to sign the app locally. Public distribution requires separate signing and notarization.
+
+For Bambu projects and print estimates, install Bambu Studio in `/Applications` or `~/Applications`. BrickSlicer reads the printer profiles from the app bundle and the selected printer and plate from your Bambu Studio preferences. STL export works without Bambu Studio.
+
 ## Credits
 
 - Part models from the [LDraw](https://www.ldraw.org/) parts library, licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). BrickSlicer rebuilds them into printable solids and resizes studs and tubes to fit.

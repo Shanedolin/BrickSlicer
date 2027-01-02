@@ -28,6 +28,12 @@
         "to": "data"
       }
     ],
+    "mac": {
+      "category": "public.app-category.graphics-design",
+      "target": "dir",
+      "identity": null,
+      "icon": "build/icon.png"
+    },
     "win": {
       "target": "portable",
       "artifactName": "BrickSlicer-${version}.${ext}"
@@ -42,6 +48,7 @@
     "dev": "electron-vite dev",
     "build": "electron-vite build",
     "dist": "npm run data && npm run build && electron-builder --win",
+    "dist:mac": "npm run data && npm run build && electron-builder --mac dir --arm64 --publish never && sh scripts/sign-mac-local.sh",
     "prestart": "npm run data && npm run build",
     "start": "electron-vite preview --skipBuild",
     "typecheck": "tsc -p tsconfig.node.json && tsc -p tsconfig.web.json",
