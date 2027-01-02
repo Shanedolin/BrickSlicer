@@ -14,29 +14,33 @@ export async function slice(
   signal: AbortSignal
 ): Promise<PlateEstimate[]> {
   await mkdir(workDir, { recursive: true })
-  await new Promise<void>((resolve, reject) => {
+  // Null if Bambu Studio finished cleanly, otherwise how it ended
+  const failed = await new Promise<string | null>((resolve, reject) => {
     const child = spawn(
       exe,
       ['--slice', '0', '--outputdir', workDir, '--export-3mf', 'sliced.3mf', project],
       { cwd: workDir, stdio: 'ignore', signal }
     )
     child.on('error', reject)
-    child.on('close', (code, killedBy) => {
-      if (code === 0) resolve()
-      else reject(new Error(`Bambu Studio couldn't slice the plates (${killedBy ? `signal ${killedBy}` : `exit ${code}`}).`))
-    })
+    child.on('close', (code, killedBy) =>
+      resolve(code === 0 ? null : killedBy ? `signal ${killedBy}` : `exit ${code}`)
+    )
   })
+  const unexplained = (): Error =>
+    new Error(`Bambu Studio couldn't slice the plates${failed ? ` (${failed})` : ''}.`)
 
   // Bambu Studio prints nothing; what happened is in the files it leaves behind
   const read = (name: string): Promise<Buffer> =>
     readFile(join(workDir, name)).catch(() => {
-      throw new Error("Bambu Studio couldn't slice the plates.")
+      throw unexplained()
     })
   const result = JSON.parse((await read('result.json')).toString('utf8')) as {
     return_code: number
     error_string: string
   }
+  // A failed run also exits badly, so Bambu's own reason is looked for first
   if (result.return_code !== 0) throw new Error(`Bambu Studio couldn't slice: ${result.error_string}`)
+  if (failed) throw unexplained()
 
   const files = unzipSync(await read('sliced.3mf'), { filter: (file) => file.name === INFO })
   if (!files[INFO]) throw new Error("Bambu Studio didn't return slice information.")

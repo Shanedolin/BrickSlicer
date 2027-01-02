@@ -47,15 +47,25 @@ describe('background slicing process', () => {
     )
   })
 
-  it('rejects nonzero process exits before reading any old output', async () => {
+  it('gives Bambu Studio’s own reason when a slice fails', async () => {
+    vi.mocked(readFile).mockResolvedValue(
+      Buffer.from('{"return_code":-50,"error_string":"One of the plate is empty."}')
+    )
+    const running = slice(exe, project, work, signal)
+    const result = expect(running).rejects.toThrow("couldn't slice: One of the plate is empty.")
+    await finish(4294967246)
+    await result
+  })
+
+  it('reports the exit code when Bambu Studio leaves no result', async () => {
+    vi.mocked(readFile).mockRejectedValue(new Error('ENOENT'))
     const running = slice(exe, project, work, signal)
     const result = expect(running).rejects.toThrow('exit 9')
     await finish(9)
     await result
-    expect(readFile).not.toHaveBeenCalled()
   })
 
-  it('reports a terminated process', async () => {
+  it('does not trust a good-looking result from a process that was stopped', async () => {
     const running = slice(exe, project, work, signal)
     const result = expect(running).rejects.toThrow('signal SIGTERM')
     await finish(null, 'SIGTERM')
