@@ -1,5 +1,4 @@
-import type { ComponentProps, ReactNode } from 'react'
-import { IDitherPlate } from './IDitherPlate'
+import type { ReactNode } from 'react'
 import { setIncluded, type Selection, type summarize } from '../../../shared/project'
 import type { Progress } from '../../../shared/types'
 import { duration } from '../duration'
@@ -8,7 +7,6 @@ import { weight } from '../weight'
 import type { Plates } from './usePlates'
 
 interface Props {
-  idither: Omit<ComponentProps<typeof IDitherPlate>, 'plates' | 'omitted'>
   title: string
   set: string | null
   totals: ReturnType<typeof summarize>
@@ -140,7 +138,6 @@ export function SetHeader(props: Props) {
         <button disabled={!canMake} onClick={() => plates.save('projects')}>
           Download Bambu projects
         </button>
-        <IDitherPlate {...props.idither} plates={plates} omitted={totals.notPrintable} />
       </div>
 
       <div className="toolbar">

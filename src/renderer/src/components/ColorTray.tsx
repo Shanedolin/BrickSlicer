@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react'
 import type { Selection } from '../../../shared/project'
-import { designFor } from '../../../shared/ldraw/design'
 import { printCount } from '../../../shared/project'
 import type { ColorInfo, PartLine, PrintCheck, Resolution } from '../../../shared/types'
 import { plural } from '../plural'
@@ -34,8 +33,8 @@ function PartCard({ line, color, resolution, problem, selection, viewing, onView
           {line.name ?? 'Name not found'}
         </span>
         {line.printed && match?.kind !== 'custom' ? (
-          <span className="badge" title="STL and ordinary Bambu exports use the base color. The iDither export can include matching flat designs.">
-            {designFor(line, resolution) ? 'LDraw design' : 'Prints plain'}
+          <span className="badge" title="This part has a printed design. It will print plain.">
+            Prints plain
           </span>
         ) : (
           match &&

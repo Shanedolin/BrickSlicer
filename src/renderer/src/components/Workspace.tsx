@@ -24,6 +24,7 @@ import { errorText } from '../errorText'
 import { PLA_DENSITY, weight } from '../weight'
 import { designFor } from '../../../shared/ldraw/design'
 import { Checklist } from './Checklist'
+import { ColorMixing } from './ColorMixing'
 import { ExportDialog, startExport, type Export } from './ExportDialog'
 import { FitSection } from './FitSection'
 import { PlateDialog } from './PlateDialog'
@@ -262,11 +263,6 @@ export function Workspace({
   return (
     <main className="workspace">
       <SetHeader
-        idither={{
-          colors: plateColors, ready,
-          unresolved: printable.filter(line => line.printed && printCount(line, selection) &&
-            !designFor(line, resolutions[line.part])).map(line => line.part)
-        }}
         title={title}
         set={set}
         totals={summarize(lines, selection)}
@@ -328,6 +324,15 @@ export function Workspace({
       />
 
       <PlatesSection plates={plates} colors={plateColors} />
+      <ColorMixing
+        colors={plateColors}
+        plates={plates}
+        ready={ready}
+        unresolved={printable
+          .filter((line) => line.printed && printCount(line, selection) && !designFor(line, resolutions[line.part]))
+          .map((line) => line.part)}
+        omitted={summarize(lines, selection).notPrintable}
+      />
       {plates.job && <PlateDialog key={plates.job.id} job={plates.job} onClose={plates.close} />}
 
       {viewerHidden && viewingKey && viewing && (

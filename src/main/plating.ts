@@ -1,6 +1,6 @@
 /** Build plates inside the geometry worker: what goes where, and the files made from that. */
 import { randomUUID } from 'node:crypto'
-import { rename, rm, writeFile } from 'node:fs/promises'
+import { mkdir, rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { setImmediate as nextTurn } from 'node:timers/promises'
 import { strToU8, zipSync } from 'fflate'
@@ -275,16 +275,27 @@ export function createPlating({ oriented, paintFor }: ReturnType<typeof createPr
     stls,
     async idither(request: PlateRequest, bed: Bed, rotations: Rotations, filePath: string, onProgress: (progress: Progress) => void) {
       const started = cancels
-      const bytes = await makeIDither3mf(request, bed, rotations, oriented, onProgress, () => cancels !== started, paintFor(request))
-      if (!bytes || cancels !== started) return null
-      const temp = filePath + '.' + randomUUID() + '.tmp'
+      const plain = new Set<string>()
+      const made = await makeIDither3mf(
+        request, bed, rotations, oriented, onProgress, () => cancels !== started, paintFor(request),
+        (label) => plain.add(label)
+      )
+      if (!made || cancels !== started) return null
+      // iDither takes one plate at a time, so several go in a folder named like the chosen file
+      const many = made.length > 1
+      const folder = filePath.replace(/\.3mf$/i, '')
+      if (many) await mkdir(folder, { recursive: true })
+      const files = many ? made.map((_, i) => join(folder, `Plate ${i + 1} of ${made.length}.3mf`)) : [filePath]
+      const temps = files.map((file) => `${file}.${randomUUID()}.tmp`)
       try {
-        await writeFile(temp, bytes, { flag: 'wx' })
-        if (cancels !== started) return null
-        await rename(temp, filePath)
-        return { files: [filePath], plates: 1 }
+        for (const [i, bytes] of made.entries()) {
+          await writeFile(temps[i], bytes, { flag: 'wx' })
+          if (cancels !== started) return null
+        }
+        for (const [i, temp] of temps.entries()) await rename(temp, files[i])
+        return { files, plates: files.length, plain: [...plain] }
       } finally {
-        await rm(temp, { force: true })
+        await Promise.all(temps.map((temp) => rm(temp, { force: true })))
       }
     },
     cancel(): void {

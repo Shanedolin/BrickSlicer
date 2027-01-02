@@ -20,7 +20,7 @@ Get `BrickSlicer-0.3.0.exe` from [Releases](https://github.com/Shanedolin/BrickS
 
 - It takes 15 to 30 seconds to open, because it unpacks itself each time.
 - It isn't code-signed, so Windows may warn you. Choose **More info**, then **Run anyway**.
-- Bambu projects, print times and Bambu's filament colors need [Bambu Studio](https://bambulab.com/en/download/studio). STL downloads work without it.
+- Build plates, print times and Bambu's filament colors need [Bambu Studio](https://bambulab.com/en/download/studio). STL downloads work without it.
 
 ## How to use it
 
@@ -52,25 +52,23 @@ One color per plate, clear of the printer's cutter corner, with print times from
 
 ![One plate up close](docs/screenshots/plate-closeup.png)
 
-## Export for iDither
+## Color-mixing printers
 
-Open a parts list, choose **Export for iDither**, select a Snapmaker U1 or Bambu P3C bed and click **Save 3MF**. Drag the saved file into [Bricks](https://idither.com/bricks) to match the colors to your filaments using Dual Wall Dithering. BrickSlicer saves the file locally. You can use this export without Bambu Studio.
+For printers that blend filaments as they print, such as the Snapmaker U1. Open **Color-mixing printers** at the bottom of a parts list and save the files, then drag them into [iDither](https://idither.com/bricks) one plate at a time. Your other exports aren't affected.
 
-The 3MF keeps every selected printable piece on one plate with a separate unmixed slot for each original brick color. If the pieces do not fit, select fewer pieces or adjust the spacing. Check prime tower and brim clearance in your slicer.
+iDither is a separate website run by [AntonKhakhalin](https://github.com/AntonKhakhalin), who contributed this export. You need an account there to download what it makes. BrickSlicer only saves files on your computer.
 
-**Include printed designs** adds supported flat, opaque LDraw artwork as face paint. Decorated molds stay upright unless you choose a rotation. Missing designs are flagged. For unsupported prints such as image textures or curved artwork, clear the checkbox to export the base colors alone.
+**Include printed designs** adds LDraw's flat artwork to the parts that have it. To try it, use one of the [example parts lists](examples).
 
-Try [one arrow brick](examples/Arrow%20brick.csv), [seven pieces in six colors](examples/Six%20colors.csv) or [four printed bricks](examples/Printed%20bricks.csv).
-
-![Export for iDither with four printed bricks](docs/screenshots/idither.png)
+![Color-mixing export](docs/screenshots/idither.png)
 
 ## Printers
 
-Bambu Studio projects are made for Bambu Lab printers with a 0.4 mm nozzle. Projects for the P1P, A1 mini and H2D have been checked by slicing them in Bambu Studio. For other printers, download the STL files.
+Projects are made for Bambu Lab printers with a 0.4 mm nozzle. Projects for the P1P, A1 mini and H2D have been checked by slicing them in Bambu Studio. For other printers, download the STL files.
 
 ## Status
 
-This is an early version (0.3). The fit test is new and a full set hasn't been printed with it yet.
+This is an early version (0.3). The fit test is new and a full set hasn't been printed with it yet. The color-mixing export hasn't been printed yet either.
 
 ## Build from source
 

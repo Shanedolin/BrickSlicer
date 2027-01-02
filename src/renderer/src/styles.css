@@ -1056,31 +1056,35 @@ dialog.big-plate .plate-map {
   }
 }
 
-dialog.idither {
-  width: min(550px, 90vw);
-  padding: 20px;
-  overflow-wrap: anywhere;
+.color-mixing summary {
+  cursor: pointer;
 }
 
-.idither-summary {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  align-items: center;
-  gap: 20px;
-  margin: 18px 0;
+.color-mixing summary h2 {
+  display: inline;
+  margin-right: 10px;
+  font-size: 18px;
 }
 
-.idither-summary .idither-map {
-  width: 135px;
-  height: 100px;
+.color-mixing details[open] > summary {
+  margin-bottom: 14px;
 }
 
-.idither-summary > div {
-  grid-column-end: -1;
+.color-mixing details > p,
+.color-mixing details > div {
+  margin-bottom: 14px;
 }
 
-.idither input {
-  accent-color: var(--accent);
+.color-mixing details > p {
+  max-width: 80ch;
+}
+
+.color-mixing details > :last-child {
+  margin-bottom: 0;
+}
+
+.color-mixing .plate-map .piece-top {
+  pointer-events: none;
 }
 
 .drag-3mf {
@@ -1088,7 +1092,7 @@ dialog.idither {
   padding: 16px;
   text-align: center;
   border: 1px dashed var(--accent);
-  border-radius: 6px;
+  border-radius: 4px;
   cursor: grab;
   user-select: none;
 }

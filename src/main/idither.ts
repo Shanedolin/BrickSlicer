@@ -1,4 +1,4 @@
-/** One complete, unmixed, color-separated source plate for iDither DWD. */
+/** Complete, unmixed, color-separated source plates for iDither DWD, one 3MF for each plate. */
 import { setImmediate as nextTurn } from 'node:timers/promises'
 import { strToU8, zipSync } from 'fflate'
 import { fitAtScale } from '../shared/fit'
@@ -24,8 +24,10 @@ export async function makeIDither3mf(
   oriented: Oriented,
   onProgress: (progress: Progress) => void,
   cancelled: () => boolean,
-  paint?: (item: PlateColor['items'][number], slotFor: (rgb: string, name: string) => number) => Promise<readonly string[] | null>
-): Promise<Uint8Array | null> {
+  paint?: (item: PlateColor['items'][number], slotFor: (rgb: string, name: string) => number) => Promise<readonly string[] | null>,
+  /** Told of each part whose design can't be drawn, which is then exported plain */
+  onPlain: (label: string) => void = () => {}
+): Promise<Uint8Array[] | null> {
   if (cancelled()) return null
   const invalid: (why: string) => never = (why) => { throw new Error(`Cannot export the iDither source plate: ${why}.`) }
   if (!request || !Array.isArray(request.colors) || !request.colors.length) invalid('select at least one color with parts')
@@ -75,7 +77,7 @@ export async function makeIDither3mf(
   const failed: string[] = []
   let sourceCoordinates = 0
   let done = 0
-  const total = ids.length + request.colors.length + 1
+  let total = ids.length + 1
   onProgress({ done, total })
   for (const id of ids) {
     await nextTurn()
@@ -102,111 +104,128 @@ export async function makeIDither3mf(
   if (cancelled()) return null
   const packed = packPlates(pieces, bed, request.spacing)
   const oversized = entries.filter((entry) => packed.tooBig.includes(entry.id))
-  if (packed.plates.length !== 1 || oversized.length || failed.length) {
+  if (oversized.length || failed.length) {
     const details = [
-      `${packed.plates.length} packed plate(s) required; exactly one is supported`,
       `oversized: ${oversized.length ? oversized.map((e) => `${e.quantity} × ${e.label} (${e.ldrawId})`).join(', ') : 'none'}`,
       `failed: ${failed.length ? failed.join('; ') : 'none'}`
     ]
-    invalid(`${details.join('; ')}. Reduce quantities, choose a larger bed, adjust scale/spacing, or repair the listed parts; no parts were exported`)
+    invalid(`${details.join('; ')}. Choose a larger bed, adjust the scale, or repair the listed parts; no parts were exported`)
   }
-  if (packed.plates[0].length !== count) invalid('packing did not preserve every requested copy; no parts were exported')
-  let expanded = 0
-  const lengths = request.colors.map((_, c) => entries.filter((e) => e.color === c)
-    .reduce((sum, e) => sum + models.get(e.ldrawId)!.positions.length * e.quantity, 0))
-  for (const length of lengths) {
-    expanded += length
-    if (expanded > MAX_COORDINATES) invalid('the expanded plate exceeds the 128 MiB geometry memory budget; reduce quantities or export fewer/simpler parts')
-  }
+  if (packed.plates.flat().length !== count) invalid('packing did not preserve every requested copy; no parts were exported')
   const byId = new Map(entries.map((e) => [e.id, e]))
-  const slots = request.colors.map((color) => ({ rgb: color.rgb.toUpperCase(), name: color.name }))
-  const slotFor = (rgb: string, name: string): number => {
-    if (!/^[\da-f]{6}$/i.test(rgb)) invalid('a printed design contains an invalid six-digit RGB value')
-    const normalized = rgb.toUpperCase()
-    const found = slots.findIndex((slot) => slot.rgb === normalized)
-    return found < 0 ? slots.push({ rgb: normalized, name }) : found + 1
+  const sizeOf = (placements: typeof packed.plates[number]): number =>
+    placements.reduce((sum, { id }) => sum + models.get(byId.get(id)!.ldrawId)!.positions.length, 0)
+  if (packed.plates.some((placements) => sizeOf(placements) > MAX_COORDINATES)) {
+    invalid('the expanded plate exceeds the 128 MiB geometry memory budget; reduce quantities or export fewer/simpler parts')
   }
-  const paints = new Map<string, readonly string[]>()
-  if (paint) {
-    const known = new Map<string, readonly string[]>()
-    for (const entry of entries) {
-      if (!entry.artworkId) continue
-      await nextTurn()
-      if (cancelled()) return null
-      const key = JSON.stringify([entry.ldrawId, entry.artworkId])
-      let selectors = known.get(key)
-      if (!selectors) {
-        const result = await paint(entry, slotFor)
+  const plateCount = packed.plates.length
+  total = ids.length + plateCount
+  const made: Uint8Array[] = []
+  for (const [p, placements] of packed.plates.entries()) {
+    const onPlate = new Set(placements.map((placement) => placement.id))
+    // Each file lists only the colors on its own plate, with its slots numbered from 1
+    const colors = [...request.colors.entries()].filter(([c]) => placements.some(({ id }) => byId.get(id)!.color === c))
+    const slots = colors.map(([, color]) => ({ rgb: color.rgb.toUpperCase(), name: color.name }))
+    const slotFor = (rgb: string, name: string): number => {
+      if (!/^[\da-f]{6}$/i.test(rgb)) invalid('a printed design contains an invalid six-digit RGB value')
+      const normalized = rgb.toUpperCase()
+      const found = slots.findIndex((slot) => slot.rgb === normalized)
+      return found < 0 ? slots.push({ rgb: normalized, name }) : found + 1
+    }
+    const paints = new Map<string, readonly string[]>()
+    if (paint) {
+      const known = new Map<string, readonly string[]>()
+      for (const entry of entries) {
+        if (!entry.artworkId || !onPlate.has(entry.id)) continue
+        await nextTurn()
         if (cancelled()) return null
-        if (result === null) invalid(`the printed design for ${entry.label} is unavailable; uncheck "Include printed designs" to export it plain`)
-        if (result.length !== models.get(entry.ldrawId)!.positions.length / 9 || !result.every((s) => typeof s === 'string')) {
-          invalid(`the printed design for ${entry.label} does not match its triangle geometry; uncheck "Include printed designs" to export it plain`)
-        }
-        selectors = result
-        known.set(key, selectors)
-      }
-      paints.set(entry.id, selectors)
-    }
-  }
-  const meshes: ProjectMesh[] = []
-  for (const [c, color] of request.colors.entries()) {
-    const positions = new Float32Array(lengths[c])
-    const selectors = entries.some((e) => e.color === c && paints.has(e.id))
-      ? Array<string>(lengths[c] / 9).fill('') : undefined
-    let offset = 0
-    for (const placement of packed.plates[0]) {
-      const entry = byId.get(placement.id)!
-      if (entry.color !== c) continue
-      const source = models.get(entry.ldrawId)!.positions
-      const sourcePaint = paints.get(entry.id)
-      if (selectors && sourcePaint) {
-        for (let t = 0; t < sourcePaint.length; t++) selectors[offset / 9 + t] = sourcePaint[t]
-      }
-      for (let k = 0; k < source.length; k += 3) {
-        if (k % 98_304 === 0) {
-          await nextTurn()
+        const key = JSON.stringify([entry.ldrawId, entry.artworkId])
+        let selectors = known.get(key)
+        if (!selectors) {
+          let result: readonly string[] | null
+          try {
+            result = await paint(entry, slotFor)
+          } catch {
+            // Metallic or see-through ink, textures and curves: one such print shouldn't stop the rest
+            onPlain(entry.label)
+            continue
+          }
           if (cancelled()) return null
+          if (result === null) invalid(`the printed design for ${entry.label} is unavailable; uncheck "Include printed designs" to export it plain`)
+          if (result.length !== models.get(entry.ldrawId)!.positions.length / 9 || !result.every((s) => typeof s === 'string')) {
+            invalid(`the printed design for ${entry.label} does not match its triangle geometry; uncheck "Include printed designs" to export it plain`)
+          }
+          selectors = result
+          known.set(key, selectors)
         }
-        const x = source[k], y = source[k + 1]
-        positions[offset++] = placement.x - bed.width / 2 + (placement.turned ? -y : x)
-        positions[offset++] = placement.y - bed.depth / 2 + (placement.turned ? x : y)
-        positions[offset++] = source[k + 2]
+        paints.set(entry.id, selectors)
       }
     }
-    meshes.push({ name: `${color.name} (LEGO ${color.id})`, extruder: c + 1, positions, paint: selectors })
+    const meshes: ProjectMesh[] = []
+    for (const [slot, [c, color]] of colors.entries()) {
+      const mine = placements.filter(({ id }) => byId.get(id)!.color === c)
+      const length = sizeOf(mine)
+      const positions = new Float32Array(length)
+      const selectors = mine.some(({ id }) => paints.has(id)) ? Array<string>(length / 9).fill('') : undefined
+      let offset = 0
+      for (const placement of mine) {
+        const entry = byId.get(placement.id)!
+        const source = models.get(entry.ldrawId)!.positions
+        const sourcePaint = paints.get(entry.id)
+        if (selectors && sourcePaint) {
+          for (let t = 0; t < sourcePaint.length; t++) selectors[offset / 9 + t] = sourcePaint[t]
+        }
+        for (let k = 0; k < source.length; k += 3) {
+          if (k % 98_304 === 0) {
+            await nextTurn()
+            if (cancelled()) return null
+          }
+          const x = source[k], y = source[k + 1]
+          positions[offset++] = placement.x - bed.width / 2 + (placement.turned ? -y : x)
+          positions[offset++] = placement.y - bed.depth / 2 + (placement.turned ? x : y)
+          positions[offset++] = source[k + 2]
+        }
+      }
+      meshes.push({ name: `${color.name} (LEGO ${color.id})`, extruder: slot + 1, positions, paint: selectors })
+    }
+    await nextTurn()
+    if (cancelled()) return null
+    const perSlot = (value: string): string[] => slots.map(() => value)
+    const files = bambuProject({
+      application: 'BrickSlicer', version: '', meshes, bed,
+      plates: [{
+        name: plateCount > 1 ? `${request.title} ${p + 1} of ${plateCount}` : request.title,
+        items: meshes.map((_, mesh) => ({ mesh, x: bed.width / 2, y: bed.depth / 2, turned: false }))
+      }],
+      settings: {
+        from: 'project', name: 'project_settings',
+        filament_colour: slots.map((slot) => `#${slot.rgb}`),
+        filament_type: perSlot('PLA'), filament_diameter: perSlot('1.75'), filament_density: perSlot('1.24'),
+        filament_flow_ratio: perSlot('1'), filament_settings_id: perSlot('Generic PLA'),
+        filament_self_index: slots.map((_, i) => String(i + 1)),
+        nozzle_temperature: perSlot('220'), nozzle_temperature_initial_layer: perSlot('220')
+      }
+    })
+    const attribution = 'LDraw parts library contributors, https://www.ldraw.org/, CC BY 4.0, https://creativecommons.org/licenses/by/4.0/. BrickSlicer rebuilds library parts into printable solids, adjusts fit, scales, rotates and arranges copies. User-imported STL files retain their own rights.'
+    files['3D/3dmodel.model'] = files['3D/3dmodel.model'].replace('<resources>', `<metadata name="Description">${escape(`iDither DWD source plate. ${attribution}`)}</metadata><resources>`)
+    files['Metadata/brickslicer_source.json'] = JSON.stringify({
+      application: 'BrickSlicer', purpose: 'iDither DWD source plate; not a slicer profile',
+      attribution, title: request.title, scale: request.scale, fit: request.fit, spacing: request.spacing,
+      filamentSlots: slots.map((slot, i) => ({ ...slot, extruder: i + 1 })),
+      colors: colors.map(([c, color], slot) => ({
+        legoColorId: color.id, name: color.name, rgb: color.rgb.toUpperCase(), extruder: slot + 1,
+        items: color.items.flatMap((item, i) => {
+          const quantity = placements.filter(({ id }) => id === `${c}:${i}`).length
+          return quantity ? [{ ...item, quantity, rotation: orientation(item.ldrawId) }] : []
+        })
+      }))
+    }, null, 2)
+    await nextTurn()
+    if (cancelled()) return null
+    made.push(zipSync(Object.fromEntries(Object.entries(files).map(([path, text]) => [path, strToU8(text)]))))
+    await nextTurn()
+    if (cancelled()) return null
     onProgress({ done: ++done, total })
   }
-  await nextTurn()
-  if (cancelled()) return null
-  const perSlot = (value: string): string[] => slots.map(() => value)
-  const files = bambuProject({
-    application: 'BrickSlicer', version: '', meshes, bed,
-    plates: [{ name: request.title, items: meshes.map((_, mesh) => ({ mesh, x: bed.width / 2, y: bed.depth / 2, turned: false })) }],
-    settings: {
-      from: 'project', name: 'project_settings',
-      filament_colour: slots.map((slot) => `#${slot.rgb}`),
-      filament_type: perSlot('PLA'), filament_diameter: perSlot('1.75'), filament_density: perSlot('1.24'),
-      filament_flow_ratio: perSlot('1'), filament_settings_id: perSlot('Generic PLA'),
-      filament_self_index: slots.map((_, i) => String(i + 1)),
-      nozzle_temperature: perSlot('220'), nozzle_temperature_initial_layer: perSlot('220')
-    }
-  })
-  const attribution = 'LDraw parts library contributors, https://www.ldraw.org/, CC BY 4.0, https://creativecommons.org/licenses/by/4.0/. BrickSlicer rebuilds library parts into printable solids, adjusts fit, scales, rotates and arranges copies. User-imported STL files retain their own rights.'
-  files['3D/3dmodel.model'] = files['3D/3dmodel.model'].replace('<resources>', `<metadata name="Description">${escape(`iDither DWD source plate. ${attribution}`)}</metadata><resources>`)
-  files['Metadata/brickslicer_source.json'] = JSON.stringify({
-    application: 'BrickSlicer', purpose: 'iDither DWD source plate; not a slicer profile',
-    attribution, title: request.title, scale: request.scale, fit: request.fit, spacing: request.spacing,
-    filamentSlots: slots.map((slot, i) => ({ ...slot, extruder: i + 1 })),
-    colors: request.colors.map((color, c) => ({
-      legoColorId: color.id, name: color.name, rgb: color.rgb.toUpperCase(), extruder: c + 1,
-      items: color.items.map((item) => ({ ...item, rotation: orientation(item.ldrawId) }))
-    }))
-  }, null, 2)
-  await nextTurn()
-  if (cancelled()) return null
-  const bytes = zipSync(Object.fromEntries(Object.entries(files).map(([path, text]) => [path, strToU8(text)])))
-  await nextTurn()
-  if (cancelled()) return null
-  onProgress({ done: ++done, total })
-  return bytes
+  return made
 }

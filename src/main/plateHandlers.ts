@@ -4,7 +4,7 @@ import dragIcon from '../../build/icon.png?asset'
 import { IDITHER_BEDS, type IDitherPrinter } from '../shared/iditherBeds'
 import { spawn } from 'node:child_process'
 import { mkdir, mkdtemp, rm } from 'node:fs/promises'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { safeName } from '../shared/export'
 import { filamentSlots, DEFAULT_SPACING, type Bed } from '../shared/plates'
 import type { PlateEstimate } from '../shared/sliceInfo'
@@ -132,9 +132,9 @@ export function registerPlates(geometry: ReturnType<typeof createGeometry>, allo
   )
 
   // Drag only 3MFs saved by this window. A renderer cannot supply an arbitrary file.
-  const saved = new WeakMap<Electron.WebContents, string>()
+  const saved = new WeakMap<Electron.WebContents, string[]>()
   ipcMain.on('plates:dragIDither', (event, filePath: string) => {
-    if (filePath && saved.get(event.sender) === filePath) event.sender.startDrag({ file: filePath, icon: dragIcon })
+    if (saved.get(event.sender)?.includes(filePath)) event.sender.startDrag({ file: filePath, icon: dragIcon })
   })
   ipcMain.handle('plates:idither', async (event, request: PlateRequest, printer: IDitherPrinter): Promise<PlateExport | null> => {
     if (!Object.hasOwn(IDITHER_BEDS, printer)) throw new Error('Choose a supported iDither printer.')
@@ -146,14 +146,16 @@ export function registerPlates(geometry: ReturnType<typeof createGeometry>, allo
     })
     if (canceled || !filePath) return null
     const rotations = await readJson<Rotations>(orientationStore(), {})
-    const made = await geometry.run<{ plates: number } | null>(
+    const made = await geometry.run<{ files: string[]; plates: number; plain: string[] } | null>(
       { type: 'idither', request, bed: IDITHER_BEDS[printer], rotations, filePath },
       (progress) => event.sender.send('plates:progress', progress)
     )
     if (!made) return null
-    saved.set(event.sender, filePath)
-    allow(filePath)
-    return { filePath, plates: made.plates }
+    saved.set(event.sender, made.files)
+    // Several files sit in their own folder
+    const shown = made.files.length > 1 ? dirname(made.files[0]) : made.files[0]
+    allow(shown)
+    return { filePath: shown, files: made.files, plates: made.plates, plain: made.plain }
   })
 
   ipcMain.handle('plates:projects', async (event, request: PlateRequest): Promise<PlateExport | null> => {

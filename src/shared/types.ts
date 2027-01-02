@@ -234,6 +234,10 @@ export interface PlateExport {
   /** The folder, zip or 3MF that was written */
   filePath: string
   plates: number
+  /** Each 3MF of an iDither export */
+  files?: string[]
+  /** Parts an iDither export left plain because their design can't be drawn */
+  plain?: string[]
 }
 
 /** Bambu Studio's figures for each plate, by color id */

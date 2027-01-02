@@ -17,7 +17,7 @@ export const NO_COLOR = 9999
 export const SELECT_ALL: Selection = { mode: 'all', excluded: new Set(), includeSpares: true }
 
 const SHEET_NAME = /^(sticker|plastic) sheet/i
-const PRINTED_ID = /(pr|pat|pb)\d+/i
+const PRINTED_ID = /(pr|pat)\d+/i
 
 function notPrintableReason(colorId: number, name: string | null): string | null {
   if (name && SHEET_NAME.test(name)) return 'A printed sheet, not a brick'

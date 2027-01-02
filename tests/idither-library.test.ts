@@ -34,9 +34,10 @@ it.runIf(real)('makes the example plates with real fitted LDraw solids', async (
       })
     }))
     const request: PlateRequest = { title, scale: 100, fit: DEFAULT_PROFILE, printer: 'u1', bedType: '', spacing: 3, colors }
-    const bytes = await makeIDither3mf(request, IDITHER_BEDS.u1, {}, printing.oriented, () => {}, () => false, printing.paintFor(request))
-    expect(bytes).toBeTruthy()
-    const files = unzipSync(bytes!)
+    const made = await makeIDither3mf(request, IDITHER_BEDS.u1, {}, printing.oriented, () => {}, () => false, printing.paintFor(request))
+    expect(made).toHaveLength(1)
+    const bytes = made![0]
+    const files = unzipSync(bytes)
     const settings = JSON.parse(strFromU8(files['Metadata/project_settings.config']))
     expect(settings.filament_colour.slice(0, colors.length)).toEqual(colors.map(c => '#' + c.rgb))
     const model = strFromU8(files['3D/3dmodel.model'])
@@ -62,7 +63,7 @@ it.runIf(real)('makes the example plates with real fitted LDraw solids', async (
     const output = process.env.BRICKSLICER_EXAMPLES_DIR
     if (output) {
       mkdirSync(output, { recursive: true })
-      writeFileSync(join(output, title + '.3mf'), bytes!)
+      writeFileSync(join(output, title + '.3mf'), bytes)
     }
   }
 }, 60000)

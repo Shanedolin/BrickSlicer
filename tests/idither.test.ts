@@ -36,9 +36,9 @@ const build = vi.fn<Oriented>(async (_id, fit, chosen, scale) =>
   onBed(rotate(box(12 + fit.wallGap * 2, 8, 6 + fit.grip), chosen ?? UPRIGHT, scale / 100)))
 
 async function exported(req = request(), target = bed, oriented: Oriented = build) {
-  const bytes = await makeIDither3mf(req, target, {}, oriented, () => {}, () => false)
-  expect(bytes).toBeInstanceOf(Uint8Array)
-  return Object.fromEntries(Object.entries(unzipSync(bytes!)).map(([name, content]) => [name, strFromU8(content)]))
+  const made = await makeIDither3mf(req, target, {}, oriented, () => {}, () => false)
+  expect(made).toHaveLength(1)
+  return Object.fromEntries(Object.entries(unzipSync(made![0])).map(([name, content]) => [name, strFromU8(content)]))
 }
 
 /** Decode triangle corners and apply the actual archive's build transforms. */
@@ -82,8 +82,8 @@ describe('iDither source 3MF', () => {
     const chosen = turn(UPRIGHT, 'x')
     const oriented = vi.fn<Oriented>(build)
     const progress = vi.fn()
-    const bytes = await makeIDither3mf(req, bed, { brick: chosen }, oriented, progress, () => false)
-    const files = Object.fromEntries(Object.entries(unzipSync(bytes!)).map(([name, data]) => [name, strFromU8(data)]))
+    const bytes = (await makeIDither3mf(req, bed, { brick: chosen }, oriented, progress, () => false))![0]
+    const files = Object.fromEntries(Object.entries(unzipSync(bytes)).map(([name, data]) => [name, strFromU8(data)]))
     expect(oriented).toHaveBeenCalledTimes(2)
     const fit = fitAtScale(req.fit, req.scale)
     expect(oriented).toHaveBeenCalledWith('brick', fit, chosen, 175)
@@ -171,8 +171,8 @@ describe('iDither source 3MF', () => {
       expect(slotFor('123456', 'Same ink again')).toBe(3)
       return ['1', '3', ...Array<string>(10).fill('')]
     })
-    const bytes = await makeIDither3mf(req, bed, { brick: turn(UPRIGHT, 'x') }, build, () => {}, () => false, paint)
-    const files = unzipSync(bytes!)
+    const bytes = (await makeIDither3mf(req, bed, { brick: turn(UPRIGHT, 'x') }, build, () => {}, () => false, paint))![0]
+    const files = unzipSync(bytes)
     const settings = JSON.parse(strFromU8(files['Metadata/project_settings.config']))
     expect(settings.filament_colour).toEqual(['#ABCDEF', '#ABCDEF', '#123456'])
     expect(settings.filament_type).toEqual(['PLA', 'PLA', 'PLA'])
@@ -186,9 +186,20 @@ describe('iDither source 3MF', () => {
     expect(model.match(/<object /g)).toHaveLength(2)
   })
 
+  it('leaves a part plain, and says which, when its design cannot be drawn', async () => {
+    const a = color()
+    a.items[0].artworkId = 'metallic-print'
+    const plain = vi.fn()
+    const unsupported = async (): Promise<never> => { throw new Error('unsupported non-solid color') }
+    const made = await makeIDither3mf(request([a]), bed, {}, build, () => {}, () => false, unsupported, plain)
+    expect(made).toHaveLength(1)
+    expect(strFromU8(unzipSync(made![0])['3D/3dmodel.model'])).not.toContain('paint_color')
+    expect(plain).toHaveBeenCalledWith('brick')
+  })
+
   it('does not request artwork for ordinary parts', async () => {
     const paint = vi.fn(async () => null)
-    expect(await makeIDither3mf(request(), bed, {}, build, () => {}, () => false, paint)).toBeInstanceOf(Uint8Array)
+    expect(await makeIDither3mf(request(), bed, {}, build, () => {}, () => false, paint)).toHaveLength(1)
     expect(paint).not.toHaveBeenCalled()
   })
 
@@ -218,9 +229,22 @@ describe('iDither source 3MF', () => {
     expect(bambuProject({ ...project, application: '<Brick & test>' })['3D/3dmodel.model']).toContain('&#60;Brick &#38; test&#62;')
   })
 
-  it('rejects multiple plates with the plate count and actionable instructions', async () => {
+  it('makes a file for each plate, listing only the colors on it', async () => {
     const oriented: Oriented = async () => ({ positions: box(70, 70, 5), size: [70, 70, 5] })
-    await expect(exported(request([color(4, 'C91A09', 2)]), bed, oriented)).rejects.toThrow(/2 packed plate\(s\).*exactly one.*Reduce quantities/)
+    const progress = vi.fn()
+    const req = request([color(4, 'C91A09'), color(1, '0055BF')])
+    const made = await makeIDither3mf(req, bed, {}, oriented, progress, () => false)
+    expect(made).toHaveLength(2)
+    const read = made!.map((bytes) => unzipSync(bytes))
+    const colors = read.map((files) => JSON.parse(strFromU8(files['Metadata/project_settings.config'])).filament_colour)
+    expect(colors.map((list) => list.length)).toEqual([1, 1])
+    expect(colors.flat().sort()).toEqual(['#0055BF', '#C91A09'])
+    for (const files of read) {
+      expect(strFromU8(files['Metadata/model_settings.config'])).toContain('key="extruder" value="1"')
+      expect(strFromU8(files['3D/3dmodel.model']).match(/<object /g)).toHaveLength(1)
+    }
+    const last = progress.mock.calls.at(-1)![0]
+    expect(last.done).toBe(last.total)
   })
 
   it('reports oversized and failed parts together, without returning a partial file', async () => {
@@ -229,7 +253,7 @@ describe('iDither source 3MF', () => {
       if (id === 'broken') throw new Error('cannot make a solid')
       return id === 'huge' ? { positions: box(500, 8, 6), size: [500, 8, 6] } : build(id, req.fit, null, 100)
     }
-    await expect(exported(req, bed, oriented)).rejects.toThrow(/1 packed plate\(s\).*oversized: 2 × huge.*failed: broken: cannot make a solid.*no parts were exported/)
+    await expect(exported(req, bed, oriented)).rejects.toThrow(/oversized: 2 × huge.*failed: broken: cannot make a solid.*no parts were exported/)
   })
 
   it.each([

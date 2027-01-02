@@ -4,7 +4,7 @@ import { errorText } from '../errorText'
 import { plural } from '../plural'
 import type { PlateJob } from './usePlates'
 
-const TITLES = { idither: 'iDither source plate', projects: 'Bambu projects', stls: 'Plate STLs', open: 'Opening in Bambu Studio' }
+const TITLES = { idither: 'iDither export', projects: 'Bambu projects', stls: 'Plate STLs', open: 'Opening in Bambu Studio' }
 
 export function PlateDialog({ job, onClose }: { job: PlateJob; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null)
@@ -65,11 +65,22 @@ export function PlateDialog({ job, onClose }: { job: PlateJob; onClose: () => vo
       {result && (
         <>
           {job.kind === 'idither' ? <>
-            <p>Open Bricks, then drag the 3MF into the page to match the colors to your filaments. The link opens the page without uploading your file.</p>
-            <div className="drag-3mf" draggable onDragStart={event => {
-              event.preventDefault()
-              window.api.dragIDither(result.filePath)
-            }}>Drag 3MF into iDither</div>
+            <p>
+              Open Bricks, then drag {result.plates > 1 ? 'one file at a time' : 'the 3MF'} into the page. It takes one
+              plate at a time. You need an iDither account to download what it makes.
+            </p>
+            {!!result.plain?.length && (
+              <p className="warn">
+                Exported plain, because {result.plain.length > 1 ? 'these designs' : 'this design'} can't be drawn:{' '}
+                {result.plain.join(', ')}
+              </p>
+            )}
+            {result.files?.map((file, i) => (
+              <div className="drag-3mf" key={file} draggable onDragStart={event => {
+                event.preventDefault()
+                window.api.dragIDither(file)
+              }}>Drag {result.plates > 1 ? `plate ${i + 1} of ${result.plates}` : '3MF'} into iDither</div>
+            ))}
             <p><a target="_blank" rel="noopener noreferrer" href={`https://idither.com/bricks?${job.printer}`}>Open Bricks in iDither ↗</a></p>
             <p className="muted">Check brim and prime tower clearance in your slicer before printing.</p>
           </> : <p>
