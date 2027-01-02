@@ -21,7 +21,10 @@ export async function slice(
       { cwd: workDir, stdio: 'ignore', signal }
     )
     child.on('error', reject)
-    child.on('exit', () => resolve())
+    child.on('close', (code, killedBy) => {
+      if (code === 0) resolve()
+      else reject(new Error(`Bambu Studio couldn't slice the plates (${killedBy ? `signal ${killedBy}` : `exit ${code}`}).`))
+    })
   })
 
   // Bambu Studio prints nothing; what happened is in the files it leaves behind
@@ -36,5 +39,6 @@ export async function slice(
   if (result.return_code !== 0) throw new Error(`Bambu Studio couldn't slice: ${result.error_string}`)
 
   const files = unzipSync(await read('sliced.3mf'), { filter: (file) => file.name === INFO })
+  if (!files[INFO]) throw new Error("Bambu Studio didn't return slice information.")
   return parseSliceInfo(strFromU8(files[INFO]))
 }

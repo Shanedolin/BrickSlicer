@@ -4,23 +4,55 @@
  */
 import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { homedir } from 'node:os'
+import { join, posix, win32 } from 'node:path'
 import { presetNames } from '../shared/filament'
 import type { Area, Bed } from '../shared/plates'
 import { combineFilaments } from '../shared/threemf'
 import type { Filament } from '../shared/types'
 
-const install = (): string =>
-  join(process.env.ProgramFiles ?? 'C:\\Program Files', 'Bambu Studio')
+interface BambuLocations {
+  executable: string
+  profiles: string
+  config: string
+}
+
+/** Keep app resources and user preferences on their own platform's paths. */
+export function bambuLocations(
+  platform: NodeJS.Platform = process.platform,
+  home: string = homedir(),
+  env: NodeJS.ProcessEnv = process.env
+): BambuLocations | null {
+  if (platform === 'darwin') {
+    const bundles = ['/Applications/BambuStudio.app', posix.join(home, 'Applications/BambuStudio.app')]
+    const bundle = bundles.find((path) => existsSync(posix.join(path, 'Contents/MacOS/BambuStudio'))) ?? bundles[0]
+    return {
+      executable: posix.join(bundle, 'Contents/MacOS/BambuStudio'),
+      profiles: posix.join(bundle, 'Contents/Resources/profiles'),
+      config: posix.join(home, 'Library/Application Support/BambuStudio/BambuStudio.conf')
+    }
+  }
+  if (platform === 'win32') {
+    const install = win32.join(env.ProgramFiles ?? 'C:\\Program Files', 'Bambu Studio')
+    return {
+      executable: win32.join(install, 'bambu-studio.exe'),
+      profiles: win32.join(install, 'resources', 'profiles'),
+      config: win32.join(env.APPDATA ?? win32.join(home, 'AppData', 'Roaming'), 'BambuStudio', 'BambuStudio.conf')
+    }
+  }
+  return null
+}
 
 export function bambuStudio(): string | null {
-  const path = join(install(), 'bambu-studio.exe')
-  return existsSync(path) ? path : null
+  const path = bambuLocations()?.executable
+  return path && existsSync(path) ? path : null
 }
 
 /** Bambu's own list of filament colors, read from the install so it isn't shipped with the app */
-export const bambuColorsFile = (): string =>
-  join(install(), 'resources', 'profiles', 'BBL', 'filament', 'filaments_color_codes.json')
+export const bambuColorsFile = (): string => {
+  const profiles = bambuLocations()?.profiles
+  return profiles ? join(profiles, 'BBL', 'filament', 'filaments_color_codes.json') : ''
+}
 
 const NOZZLE = ' 0.4 nozzle'
 
@@ -100,8 +132,9 @@ export function bedFrom(machine: Preset): Bed {
 const PRESET_ONLY = ['type', 'name', 'from', 'inherits', 'include', 'instantiation', 'setting_id', 'filament_id', 'description']
 
 export async function loadBambu(): Promise<Bambu | null> {
-  if (!bambuStudio()) return null
-  const profiles = join(install(), 'resources', 'profiles')
+  const locations = bambuLocations()
+  if (!locations || !existsSync(locations.executable)) return null
+  const { profiles } = locations
   const read = async (path: string): Promise<Preset> => JSON.parse(await readFile(path, 'utf8'))
 
   let index: Preset
@@ -205,7 +238,9 @@ export async function loadBambu(): Promise<Bambu | null> {
 /** The printer and build plate currently selected in Bambu Studio. */
 export async function bambuChoices(): Promise<{ printer?: string; bedType?: string }> {
   try {
-    const text = await readFile(join(process.env.APPDATA ?? '', 'BambuStudio', 'BambuStudio.conf'), 'utf8')
+    const config = bambuLocations()?.config
+    if (!config) return {}
+    const text = await readFile(config, 'utf8')
     // A checksum line follows the JSON
     const conf = JSON.parse(text.slice(0, text.lastIndexOf('}') + 1)) as {
       presets?: { machine?: string }
