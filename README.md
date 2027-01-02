@@ -18,7 +18,7 @@ Open the CSV parts list of a set or your own build. BrickSlicer finds a 3D model
 
 ## Download
 
-Get `BrickSlicer-0.3.0.exe` from [Releases](https://github.com/Shanedolin/BrickSlicer/releases) and run it. There's nothing to install.
+Get `BrickSlicer-0.4.0.exe` from [Releases](https://github.com/Shanedolin/BrickSlicer/releases) and run it. There's nothing to install.
 
 - It takes 15 to 30 seconds to open, because it unpacks itself each time.
 - It isn't code-signed, so Windows may warn you. Choose **More info**, then **Run anyway**.
@@ -70,7 +70,7 @@ Projects are made for Bambu Lab printers with a 0.4 mm nozzle. Projects for the 
 
 ## Status
 
-This is an early version (0.3). The fit test is new and a full set hasn't been printed with it yet. The color-mixing export hasn't been printed yet either.
+This is an early version (0.4). The fit test is new and a full set hasn't been printed with it yet. The color-mixing export hasn't been printed yet either.
 
 ## Build from source
 
