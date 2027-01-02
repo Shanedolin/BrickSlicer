@@ -21,7 +21,7 @@ export async function openLibrary(dir: string): Promise<LdrawSource> {
   for (const zip of [unofficial, official]) {
     for (const name of Object.keys(zip.entries())) {
       const key = name.toLowerCase().replace(/^ldraw\//, '')
-      if (/^(parts|p)\/.+\.dat$/.test(key)) files.set(key, { zip, name })
+      if (/^(parts|p)\/.+\.dat$/.test(key) || key === 'ldconfig.ldr') files.set(key, { zip, name })
     }
   }
 

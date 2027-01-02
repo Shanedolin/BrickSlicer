@@ -1055,3 +1055,40 @@ dialog.big-plate .plate-map {
     padding: 0;
   }
 }
+
+dialog.idither {
+  width: min(550px, 90vw);
+  padding: 20px;
+  overflow-wrap: anywhere;
+}
+
+.idither-summary {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 20px;
+  margin: 18px 0;
+}
+
+.idither-summary .idither-map {
+  width: 135px;
+  height: 100px;
+}
+
+.idither-summary > div {
+  grid-column-end: -1;
+}
+
+.idither input {
+  accent-color: var(--accent);
+}
+
+.drag-3mf {
+  margin-block: 16px;
+  padding: 16px;
+  text-align: center;
+  border: 1px dashed var(--accent);
+  border-radius: 6px;
+  cursor: grab;
+  user-select: none;
+}

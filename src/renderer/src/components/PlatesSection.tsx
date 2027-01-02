@@ -74,7 +74,7 @@ export function PlatesSection({ plates, colors }: { plates: Plates; colors: Plat
   return (
     <section className="plates-section" id="plates">
       <div className="section-title">
-        <h2>Build plates</h2>
+        <h2>Single-color plates</h2>
       </div>
 
       {setup && settings && (
@@ -118,7 +118,7 @@ export function PlatesSection({ plates, colors }: { plates: Plates; colors: Plat
       )}
 
       {setup && !setup.bambu && (
-        <p className="warn">Bambu Studio wasn't found, so only plate STLs can be made.</p>
+        <p className="warn">Bambu Studio wasn't found. You can still export iDither 3MFs and plate STLs.</p>
       )}
       {plates.error && <p className="warn">{plates.error}</p>}
 

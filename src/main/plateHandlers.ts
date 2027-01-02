@@ -1,5 +1,7 @@
 /** Build plate settings, plans, and the Bambu projects and STLs made from them. */
 import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron'
+import dragIcon from '../../build/icon.png?asset'
+import { IDITHER_BEDS, type IDitherPrinter } from '../shared/iditherBeds'
 import { spawn } from 'node:child_process'
 import { mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -128,6 +130,31 @@ export function registerPlates(geometry: ReturnType<typeof createGeometry>, allo
   ipcMain.handle('plates:plan', async (_event, request: PlateRequest) =>
     geometry.run<PlatePlan>({ type: 'plan', ...(await job(request)) })
   )
+
+  // Drag only 3MFs saved by this window. A renderer cannot supply an arbitrary file.
+  const saved = new WeakMap<Electron.WebContents, string>()
+  ipcMain.on('plates:dragIDither', (event, filePath: string) => {
+    if (filePath && saved.get(event.sender) === filePath) event.sender.startDrag({ file: filePath, icon: dragIcon })
+  })
+  ipcMain.handle('plates:idither', async (event, request: PlateRequest, printer: IDitherPrinter): Promise<PlateExport | null> => {
+    if (!Object.hasOwn(IDITHER_BEDS, printer)) throw new Error('Choose a supported iDither printer.')
+    const window = BrowserWindow.fromWebContents(event.sender)!
+    const { canceled, filePath } = await dialog.showSaveDialog(window, {
+      title: 'Export for iDither',
+      defaultPath: `${safeName(request.title)} - iDither ${printer.toUpperCase()}.3mf`,
+      filters: [{ name: 'iDither source plate', extensions: ['3mf'] }]
+    })
+    if (canceled || !filePath) return null
+    const rotations = await readJson<Rotations>(orientationStore(), {})
+    const made = await geometry.run<{ plates: number } | null>(
+      { type: 'idither', request, bed: IDITHER_BEDS[printer], rotations, filePath },
+      (progress) => event.sender.send('plates:progress', progress)
+    )
+    if (!made) return null
+    saved.set(event.sender, filePath)
+    allow(filePath)
+    return { filePath, plates: made.plates }
+  })
 
   ipcMain.handle('plates:projects', async (event, request: PlateRequest): Promise<PlateExport | null> => {
     const window = BrowserWindow.fromWebContents(event.sender)!

@@ -7,6 +7,8 @@ export interface ProjectMesh {
   positions: ArrayLike<number>
   /** Filament slot, counting from 1 */
   extruder?: number
+  /** Bambu/Orca triangle paint selectors, one per source triangle; empty means unpainted */
+  paint?: readonly string[]
 }
 
 export interface ProjectPlate {
@@ -17,6 +19,8 @@ export interface ProjectPlate {
 export interface Project3mf {
   /** Bambu Studio version the file claims to come from */
   version: string
+  /** The actual authoring application, when this isn't a Bambu Studio export */
+  application?: string
   meshes: ProjectMesh[]
   plates: ProjectPlate[]
   bed: Bed
@@ -57,7 +61,8 @@ export function combineFilaments(presets: Record<string, unknown>[]): Record<str
 }
 
 /** Shares corners between triangles, so the slicer sees a closed surface. */
-function meshXml(positions: ArrayLike<number>): { xml: string; height: number } {
+function meshXml(positions: ArrayLike<number>, paint?: readonly string[]): { xml: string; height: number } {
+  if (paint && paint.length !== positions.length / 9) throw new Error('Triangle paint count does not match the mesh.')
   let height = 0
   for (let k = 2; k < positions.length; k += 3) height = Math.max(height, positions[k])
 
@@ -80,7 +85,10 @@ function meshXml(positions: ArrayLike<number>): { xml: string; height: number } 
   const triangles: string[] = []
   for (let t = 0; t < corners.length; t += 3) {
     const [a, b, c] = [corners[t], corners[t + 1], corners[t + 2]]
-    if (a !== b && b !== c && a !== c) triangles.push(`<triangle v1="${a}" v2="${b}" v3="${c}"/>`)
+    if (a !== b && b !== c && a !== c) {
+      const selector = paint?.[t / 3]
+      triangles.push(`<triangle v1="${a}" v2="${b}" v3="${c}"${selector ? ` paint_color="${escape(selector)}"` : ''}/>`)
+    }
   }
   return {
     xml: `<mesh><vertices>${vertices.join('')}</vertices><triangles>${triangles.join('')}</triangles></mesh>`,
@@ -89,8 +97,8 @@ function meshXml(positions: ArrayLike<number>): { xml: string; height: number } 
 }
 
 /** The files inside the .3mf, ready to zip. */
-export function bambuProject({ version, meshes, plates, bed, settings }: Project3mf): Record<string, string> {
-  const built = meshes.map((mesh) => meshXml(mesh.positions))
+export function bambuProject({ version, application, meshes, plates, bed, settings }: Project3mf): Record<string, string> {
+  const built = meshes.map((mesh) => meshXml(mesh.positions, mesh.paint))
   const copies = meshes.map(() => 0)
   const items: string[] = []
   let identity = 0
@@ -139,7 +147,7 @@ export function bambuProject({ version, meshes, plates, bed, settings }: Project
       '</Relationships>',
     '3D/3dmodel.model':
       `${XML}<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02" xmlns:BambuStudio="http://schemas.bambulab.com/package/2021">` +
-      `<metadata name="Application">BambuStudio-${version}</metadata>` +
+      `<metadata name="Application">${escape(application ?? `BambuStudio-${version}`)}</metadata>` +
       '<metadata name="BambuStudio:3mfVersion">1</metadata>' +
       `<resources>${objects.join('\n')}</resources><build>${items.join('\n')}</build></model>`,
     'Metadata/model_settings.config': `${XML}<config>${names.join('\n')}${plateXml.join('\n')}</config>`,

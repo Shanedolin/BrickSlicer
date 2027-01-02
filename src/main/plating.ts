@@ -1,5 +1,6 @@
 /** Build plates inside the geometry worker: what goes where, and the files made from that. */
-import { writeFile } from 'node:fs/promises'
+import { randomUUID } from 'node:crypto'
+import { rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { setImmediate as nextTurn } from 'node:timers/promises'
 import { strToU8, zipSync } from 'fflate'
@@ -11,6 +12,8 @@ import { share } from '../shared/solid/heal'
 import { writeStl } from '../shared/stl'
 import { bambuProject, type ProjectMesh, type ProjectPlate } from '../shared/threemf'
 import type { PlateColor, PlatePlan, PlateRequest, PlateShape, Progress } from '../shared/types'
+import { makeIDither3mf } from './idither'
+import type { createPrinting } from './printing'
 import type { ProjectGroup, Rotations } from './geometryMessages'
 
 /** The solid that will print: centred, resting on the bed, turned and scaled */
@@ -60,7 +63,7 @@ const rectangle = (width: number, depth: number): string =>
 
 const reason = (error: unknown): string => (error instanceof Error ? error.message : String(error))
 
-export function createPlating(oriented: Oriented, wasm: ManifoldToplevel) {
+export function createPlating({ oriented, paintFor }: ReturnType<typeof createPrinting>, wasm: ManifoldToplevel) {
   // Counted rather than flagged, so a job starting can't undo another's cancel
   let cancels = 0
   // Working out how a part sits and looks is the slow bit, so it's done once
@@ -270,6 +273,20 @@ export function createPlating(oriented: Oriented, wasm: ManifoldToplevel) {
     plan,
     projects,
     stls,
+    async idither(request: PlateRequest, bed: Bed, rotations: Rotations, filePath: string, onProgress: (progress: Progress) => void) {
+      const started = cancels
+      const bytes = await makeIDither3mf(request, bed, rotations, oriented, onProgress, () => cancels !== started, paintFor(request))
+      if (!bytes || cancels !== started) return null
+      const temp = filePath + '.' + randomUUID() + '.tmp'
+      try {
+        await writeFile(temp, bytes, { flag: 'wx' })
+        if (cancels !== started) return null
+        await rename(temp, filePath)
+        return { files: [filePath], plates: 1 }
+      } finally {
+        await rm(temp, { force: true })
+      }
+    },
     cancel(): void {
       cancels++
     }

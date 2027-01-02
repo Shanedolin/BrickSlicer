@@ -35,7 +35,7 @@ export function applyMatrix(m: number[], x: number, y: number, z: number): [numb
 }
 
 /** The transform that applies `inner` and then `outer`. */
-function compose(outer: number[], inner: number[]): number[] {
+export function compose(outer: number[], inner: number[]): number[] {
   const out = [...applyMatrix(outer, inner[0], inner[1], inner[2])] as number[]
   for (let row = 0; row < 3; row++) {
     for (let col = 0; col < 3; col++) {

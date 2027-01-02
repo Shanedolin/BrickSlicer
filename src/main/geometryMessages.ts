@@ -52,6 +52,7 @@ export type GeometryJob =
       rotations: Rotations
       folder: string
     }
+  | { type: 'idither'; request: PlateRequest; bed: Bed; rotations: Rotations; filePath: string }
   | { type: 'plateStls'; request: PlateRequest; bed: Bed; rotations: Rotations; filePath: string }
   | { type: 'cancelPlates' }
 

@@ -4,7 +4,7 @@ import { errorText } from '../errorText'
 import { plural } from '../plural'
 import type { PlateJob } from './usePlates'
 
-const TITLES = { projects: 'Bambu projects', stls: 'Plate STLs', open: 'Opening in Bambu Studio' }
+const TITLES = { idither: 'iDither source plate', projects: 'Bambu projects', stls: 'Plate STLs', open: 'Opening in Bambu Studio' }
 
 export function PlateDialog({ job, onClose }: { job: PlateJob; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null)
@@ -53,7 +53,7 @@ export function PlateDialog({ job, onClose }: { job: PlateJob; onClose: () => vo
         <>
           <p role="status">
             {progress && progress.total > 1
-              ? `Writing color ${progress.done} of ${progress.total}`
+              ? job.kind === 'idither' ? `Building plate · ${progress.done} of ${progress.total}` : `Writing color ${progress.done} of ${progress.total}`
               : 'Getting the plates ready…'}
           </p>
           <progress value={progress?.done} max={progress?.total} />
@@ -64,9 +64,17 @@ export function PlateDialog({ job, onClose }: { job: PlateJob; onClose: () => vo
       )}
       {result && (
         <>
-          <p>
+          {job.kind === 'idither' ? <>
+            <p>Open Bricks, then drag the 3MF into the page to match the colors to your filaments. The link opens the page without uploading your file.</p>
+            <div className="drag-3mf" draggable onDragStart={event => {
+              event.preventDefault()
+              window.api.dragIDither(result.filePath)
+            }}>Drag 3MF into iDither</div>
+            <p><a target="_blank" rel="noopener noreferrer" href={`https://idither.com/bricks?${job.printer}`}>Open Bricks in iDither ↗</a></p>
+            <p className="muted">Check brim and prime tower clearance in your slicer before printing.</p>
+          </> : <p>
             Saved {result.plates} {plural(result.plates, 'plate')}.
-          </p>
+          </p>}
           <p>
             <button className="primary" onClick={() => void window.api.showInFolder(result.filePath)}>
               Show in folder

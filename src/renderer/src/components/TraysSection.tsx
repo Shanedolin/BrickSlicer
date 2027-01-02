@@ -19,7 +19,7 @@ import { PartPicker } from './PartPicker'
 
 const FILTERS = {
   all: 'All parts',
-  printed: 'Printed designs (print plain)',
+  printed: 'Printed designs',
   notPrintable: 'Not printable'
 }
 
